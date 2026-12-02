@@ -6,17 +6,17 @@ Outros idiomas estão disponíveis em [Polski](CHANGELOG.md) e [English](CHANGEL
 
 ## [2.4.0] (2026-12-02)
 
-Solver mais rápido em bitmask de 32 bits, correções de descanso e acessibilidade WCAG 2.2 AA, reforço de segurança e SEO na versão web (`CSP`, `HSTS`, `robots.txt`, `sitemap.xml`, `404.html`) e documentação técnica completa.
+Solver de duplas mais rápido em máscaras de 32 bits, correções no rodízio de descanso, controles maiores em telas móveis, versão web otimizada e documentação técnica do projeto.
 
 ### Adicionado
 - Documentação técnica principal em `DOKUMENTACJA.md` e configuração de workspace do VS Code em `z-nim-nie-robie.code-workspace`.
-- Template `public/index.html` com cartão Open Graph (`public/og-image.png`), dados estruturados Schema.org JSON-LD, `public/manifest.webmanifest` e conteúdo semântico pré-hidratação.
-- Arquivos `public/robots.txt` (RFC 9309 com `Content-Signal`), `public/sitemap.xml`, página `public/404.html` e atalhos diretos para `/privacy/`.
-- Confirmação antes de apagar treinos salvos nas Estatísticas, restauração de foco ao fechar modais e logotipos WebP otimizados para navegador (reduzindo o `LCP` móvel de 23,1 s para 0,65 s).
+- Template `public/index.html` com imagem de prévia (`public/og-image.png`), metadados Schema.org JSON-LD, `public/manifest.webmanifest` e conteúdo inicial pré-hidratação.
+- Arquivos `public/robots.txt`, `public/sitemap.xml`, página `public/404.html` e atalhos diretos para `/privacy/`.
+- Confirmação antes de apagar treinos salvos nas Estatísticas, restauração de foco do teclado ao fechar modais e logotipos em WebP para navegador.
 
 ### Alterado
 - Substituída a memoização com `BigInt`/`Map` em `matchmaker.ts` por array plano e máscaras de 32 bits e acelerada a escolha de pares mistos em `training-helpers.ts`.
-- Ampliadas as áreas de toque em telas de `360 px` para no mínimo `44x44 px` e completados os rótulos e papéis ARIA (`0` violações no `axe-core`).
+- Ampliados botões, abas, filtros e campos em telas de `360 px` para no mínimo `44x44 px` e completados os rótulos para leitores de tela.
 - Em `public/.htaccess`, substituída a regra de soft 404 por `ErrorDocument 404 /404.html`, adicionado redirecionamento HTTP para HTTPS, bloqueio de PHP e cabeçalhos `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP` e `Permissions-Policy` com script externo em `public/privacy/privacy.js`.
 - Script `scripts/deploy-web.mjs` passa a exigir FTPS (`TLSv1.2+`) por padrão e valida a pasta `dist/` contra links simbólicos e arquivos ocultos inesperados antes do envio.
 - Atualizados pacotes da linha Expo SDK 58 (`expo 58.0.26`, `expo-router 58.0.32`, `react-native-reanimated 4.8.0`, `react-native-screens 4.30.1`) e `minimatch` para `11.0.9`, além da remoção de 18 imagens duplicadas.

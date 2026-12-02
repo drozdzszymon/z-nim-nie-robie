@@ -35,9 +35,9 @@ Szczegółowy opis architektury, maszyny stanów zegara, kluczy pamięci lokalne
 
 ## Co zmieniło się w ostatnich wydaniach
 
-### Wydanie 2.4 i utwardzenie wersji przeglądarkowej oraz solvera
+### Wydanie 2.4 i usprawnienia parowania, pauz oraz wersji webowej
 
-W wersji 2.4 przepisaliśmy pamięć podręczną solvera dokładnego na płaską tablicę i 32-bitowe maski całkowitoliczbowe, przyspieszyliśmy dobór bezpiecznych par mieszanych oraz poprawiliśmy wybór wolnego losu przy pojedynczej osobie w mniejszościowym stroju i odpoczynek na jedną rundę zaznaczany w trakcie trwającej walki. Na ekranach mobilnych (`360 px`) powiększyliśmy obszary dotykowe kontrolek do minimum `44x44 px`, uzupełniliśmy etykiety ARIA i przywracanie fokusu po zamknięciu okien modalnych oraz wprowadziliśmy potwierdzenie przed usunięciem sesji ze statystyk. Wersja przeglądarkowa dostała lekkie logotypy WebP skracające start mobilny, szablon `public/index.html` z danymi Schema.org JSON-LD i banerem Open Graph, pliki `robots.txt`, `sitemap.xml` i `404.html`, ścisłe nagłówki `Content-Security-Policy` i `Strict-Transport-Security` oraz pełną dokumentację techniczną w [DOKUMENTACJA.md](DOKUMENTACJA.md).
+W wersji 2.4 przepisaliśmy pamięć podręczną solvera dokładnego na płaską tablicę i 32-bitowe maski bitowe, przyspieszyliśmy dobór bezpiecznych par mieszanych oraz poprawiliśmy wybór wolnego losu przy pojedynczej osobie w mniejszościowym stroju i odpoczynek na jedną rundę zaznaczany w trakcie trwającej walki. Na wąskich ekranach telefonów (`360 px`) powiększyliśmy przyciski, filtry i pola formularzy do wygodnego rozmiaru `44x44 px`, dodaliśmy obsługę czytników ekranu, przywracanie fokusu klawiatury po zamknięciu okien oraz potwierdzenie przed skasowaniem treningu ze statystyk. Wersja przeglądarkowa dostała skompresowane logotypy WebP przyspieszające start na telefonie, własny szablon `public/index.html` z kartą podglądu linku, stronę błędu `404.html`, mapę witryny oraz zaostrzone nagłówki bezpieczeństwa na serwerze, a w repozytorium pojawiła się dokumentacja techniczna [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Wydanie 2.3 i migracja na Expo SDK 58
 

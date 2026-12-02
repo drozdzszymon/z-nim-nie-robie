@@ -29,9 +29,9 @@ Tudo roda offline em polonês, inglês e português do Brasil, sem criar conta e
 
 ## Novidades das últimas versões
 
-### Versão 2.4 com solver de 32 bits, acessibilidade e segurança web
+### Versão 2.4 pareamento mais rápido, controle de pausa e melhorias na web
 
-Na versão 2.4 trocamos a memoização do solver exato por array plano e máscaras de 32 bits, aceleramos a seleção de duplas mistas, ajustamos o desempate de descanso para traje minoritário isolado e preservamos o descanso de uma rodada marcado durante a luta ativa em todos os modos. Em celulares de `360 px`, ampliamos os alvos de toque para pelo menos `44x44 px`, completamos os rótulos ARIA, restauramos o foco ao fechar modais e incluímos confirmação antes de excluir sessões nas estatísticas. Na versão web, logotipos WebP reduziram o `LCP` móvel para 0,65 s, acompanhados de `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `og-image.png`, cabeçalhos `Content-Security-Policy` e `Strict-Transport-Security` e documentação completa em [DOKUMENTACJA.md](DOKUMENTACJA.md).
+Na versão 2.4 trocamos a memoização do solver exato por array plano e máscaras de 32 bits, aceleramos a seleção de duplas mistas, ajustamos o desempate de descanso para traje minoritário isolado e preservamos o descanso de uma rodada marcado durante a luta ativa em todos os modos. Em celulares de `360 px`, ampliamos os botões, filtros e campos para pelo menos `44x44 px`, completamos os rótulos para leitores de tela, restauramos o foco ao fechar modais e incluímos confirmação antes de excluir sessões nas estatísticas. Na versão web, logotipos em WebP aceleram o carregamento inicial no celular, junto com `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, cabeçalhos de segurança no servidor e documentação técnica em [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Versão 2.3 e migração para o Expo SDK 58
 

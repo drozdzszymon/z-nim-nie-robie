@@ -29,9 +29,9 @@ Everything runs offline in Polish, English, and Brazilian Portuguese. There are 
 
 ## Recent release highlights
 
-### Version 2.4 solver speedups, WCAG polish, and web hardening
+### Version 2.4 faster pairing, rest tracking, and web release updates
 
-Version 2.4 moves exact solver memoization onto a flat array with 32-bit integer bitmasks, speeds up safe mixed-age pair selection, fixes lone minority-gear sit-out tie-breaking, and preserves one-round rests chosen mid-fight across every mode and weight division. Mobile screens (`360 px`) now enforce `44x44 px` touch targets, complete ARIA roles and labels, modal focus restoration, and confirmation before deleting saved sessions. On the web side, dedicated WebP logos cut mobile `LCP` to 0.65 s, while `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `og-image.png`, and strict `Content-Security-Policy` and `Strict-Transport-Security` headers harden `znimnierobie.pl` alongside full technical docs in [DOKUMENTACJA.md](DOKUMENTACJA.md).
+Version 2.4 moves exact solver memoization onto a flat array with 32-bit integer bitmasks, speeds up safe mixed-age pair selection, fixes lone minority-gear sit-out tie-breaking, and preserves one-round rests chosen mid-fight across every mode and weight division. Narrow phone screens (`360 px`) get larger `44x44 px` controls, full screen-reader labels, focus restoration when closing modals, and a confirmation prompt before deleting saved sessions. On the web build, compressed WebP logos cut initial load time on mobile, accompanied by a custom `public/index.html` shell with link-preview metadata, `404.html`, `robots.txt`, `sitemap.xml`, stricter server security headers, and full technical documentation in [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Version 2.3 and Expo SDK 58 upgrade
 

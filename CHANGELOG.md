@@ -6,18 +6,18 @@ Pozostałe wersje językowe znajdziesz w plikach [English](CHANGELOG.en.md) oraz
 
 ## [2.4.0] (2026-12-02)
 
-Przyspieszenie silnika na 32-bitowych maskach bitowych, poprawki rotacji pauz i dostępności WCAG 2.2 AA, pełne utwardzenie wersji przeglądarkowej (`CSP`, `HSTS`, `robots.txt`, `sitemap.xml`, `404.html`) oraz nowa dokumentacja techniczna projektu.
+Szybszy solver parowania na 32-bitowych maskach bitowych, poprawki rotacji pauz i obsługi na wąskich ekranach telefonów, odchudzona i zabezpieczona wersja przeglądarkowa oraz dokumentacja techniczna projektu.
 
 ### Dodane
-- Pełna dokumentacja techniczna i utrzymaniowa w pliku `DOKUMENTACJA.md` oraz plik obszaru roboczego `z-nim-nie-robie.code-workspace`.
-- Własny szablon `public/index.html` z metadanymi Open Graph (`public/og-image.png`), danymi strukturalnymi Schema.org JSON-LD, manifestem `public/manifest.webmanifest` i semantyczną kartą startową przed hydratacją Reacta.
-- Pliki `public/robots.txt` (RFC 9309 z `Content-Signal`), `public/sitemap.xml`, statyczna strona błędu `public/404.html` oraz bezpośrednie linki do `/privacy/` na ekranie startowym i w karcie informacyjnej.
-- Potwierdzenie przed skasowaniem zapisanego treningu w oknie statystyk, przywracanie fokusu klawiatury po zamknięciu okien modalnych oraz zestaw lekko skompresowanych logotypów WebP dla przeglądarki (spadek mobilnego `LCP` z ponad 23 s do 0,65 s).
+- Pełna dokumentacja techniczna i utrzymaniowa w pliku `DOKUMENTACJA.md` oraz konfiguracja obszaru roboczego `z-nim-nie-robie.code-workspace`.
+- Własny szablon `public/index.html` z kartą podglądu `public/og-image.png`, danymi Schema.org JSON-LD, manifestem `public/manifest.webmanifest` i treścią startową widoczną przed załadowaniem skryptów.
+- Pliki `public/robots.txt`, `public/sitemap.xml`, statyczna strona błędu `public/404.html` oraz bezpośrednie odnośniki do `/privacy/` na ekranie startowym i w oknie informacji o aplikacji.
+- Potwierdzenie przed skasowaniem zapisanego treningu w oknie statystyk, przywracanie fokusu klawiatury po zamknięciu okien modalnych oraz skompresowane logotypy WebP dla wersji przeglądarkowej.
 
 ### Zmienione
-- Przepisano pamięć podręczną solvera dokładnego w `matchmaker.ts` z `BigInt`/`Map` na płaską tablicę i 32-bitowe maski całkowitoliczbowe oraz przyspieszono dobór bezpiecznych par mieszanych w `training-helpers.ts`.
-- Podniesiono wymiary dotykowe wszystkich przycisków, zakładek, filtrów i pól formularzy na ekranach mobilnych (`360 px`) do minimum `44x44 px` oraz uzupełniono etykiety i atrybuty ARIA (`axe-core` `0` naruszeń).
-- W `public/.htaccess` zastąpiono regułę soft 404 obsługą `ErrorDocument 404 /404.html`, wymuszono przekierowanie HTTP na HTTPS, zablokowano wykonywanie skryptów PHP i dodano nagłówki `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP` oraz `Permissions-Policy` po wydzieleniu skryptu strony prywatności do `public/privacy/privacy.js`.
+- Przepisano pamięć podręczną solvera dokładnego w `matchmaker.ts` z `BigInt`/`Map` na płaską tablicę i 32-bitowe maski bitowe oraz przyspieszono dobór bezpiecznych par mieszanych w `training-helpers.ts`.
+- Powiększono przyciski, zakładki, filtry i pola formularzy na ekranach mobilnych (`360 px`) do minimum `44x44 px` oraz uzupełniono etykiety i role dla czytników ekranu.
+- W `public/.htaccess` dodano obsługę `ErrorDocument 404 /404.html`, przekierowanie HTTP na HTTPS, blokadę wykonywania skryptów PHP oraz nagłówki `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP` i `Permissions-Policy` po wydzieleniu skryptu strony prywatności do `public/privacy/privacy.js`.
 - Skrypt `scripts/deploy-web.mjs` wymusza szyfrowane połączenie FTPS (`TLSv1.2+`) w trybie fail-closed i przed wysyłką blokuje dowiązania symboliczne oraz nieoczekiwane pliki ukryte w `dist/`.
 - Zaktualizowano pakiety linii Expo SDK 58 (`expo 58.0.26`, `expo-router 58.0.32`, `react-native-reanimated 4.8.0`, `react-native-screens 4.30.1`) oraz zależność przechodnią `minimatch` do `11.0.9`, a także usunięto z repozytorium 18 zduplikowanych plików graficznych.
 - Wersja aplikacji podniesiona do `2.4.0`, `android.versionCode` z `15` na `16`, `ios.buildNumber` z `3` na `4`.

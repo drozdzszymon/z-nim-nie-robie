@@ -6,17 +6,17 @@ Other languages are available in [Polski](CHANGELOG.md) and [Português (BR)](CH
 
 ## [2.4.0] (2026-12-02)
 
-Faster 32-bit bitmask solver, rest-slot and WCAG 2.2 AA accessibility fixes, hardened web shell (`CSP`, `HSTS`, `robots.txt`, `sitemap.xml`, `404.html`), and full repository maintenance documentation.
+Faster 32-bit bitmask pair solver, one-round rest and bye rotation fixes, larger mobile touch controls, faster and hardened web build, and full project maintenance documentation.
 
 ### Added
 - Master technical documentation in `DOKUMENTACJA.md` and VS Code workspace configuration in `z-nim-nie-robie.code-workspace`.
-- Custom `public/index.html` web shell with Open Graph card (`public/og-image.png`), Schema.org JSON-LD nodes, `public/manifest.webmanifest`, and pre-hydration semantic markup.
-- `public/robots.txt` (RFC 9309 with `Content-Signal`), `public/sitemap.xml`, static `public/404.html`, and direct `/privacy/` links on the start screen and about dialog.
-- Confirmation prompt before deleting a saved session in Statistics, focus restoration when closing modals, and dedicated WebP logos for browser builds (dropping mobile `LCP` from 23.1 s to 0.65 s).
+- Custom `public/index.html` web shell with link-preview banner (`public/og-image.png`), Schema.org JSON-LD metadata, `public/manifest.webmanifest`, and pre-hydration fallback content.
+- `public/robots.txt`, `public/sitemap.xml`, static `public/404.html`, and direct `/privacy/` links on the start screen and about dialog.
+- Confirmation prompt before deleting a saved session in Statistics, keyboard focus restoration when closing modals, and compressed WebP logos for browser builds.
 
 ### Changed
 - Replaced `BigInt`/`Map` memoization in `matchmaker.ts` with a flat array and 32-bit integer bitmasks and sped up safe mixed-age pair selection in `training-helpers.ts`.
-- Raised mobile touch targets on `360 px` viewports to at least `44x44 px` and completed ARIA labels and roles across all inputs, switches, and sliders (`0` `axe-core` violations).
+- Enlarged mobile controls, filters, tabs, and inputs on `360 px` screens to at least `44x44 px` and completed screen-reader labels across all form fields and switches.
 - Hardened `public/.htaccess` with `ErrorDocument 404 /404.html` (removing soft 404s), HTTP-to-HTTPS redirect, PHP execution block, and `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP`, and `Permissions-Policy` after moving `/privacy/` script logic to `public/privacy/privacy.js`.
 - Updated `scripts/deploy-web.mjs` to enforce fail-closed FTPS (`TLSv1.2+`) and reject symlinks or unexpected dotfiles inside `dist/` prior to upload.
 - Updated Expo SDK 58 packages (`expo 58.0.26`, `expo-router 58.0.32`, `react-native-reanimated 4.8.0`, `react-native-screens 4.30.1`) and transitive `minimatch` to `11.0.9`, and removed 18 byte-identical duplicate image files.
