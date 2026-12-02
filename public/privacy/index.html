@@ -2,12 +2,74 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="index, follow">
+<meta name="theme-color" content="#07111F">
 <title>Polityka prywatności aplikacji Z NIM NIE ROBIĘ</title>
 <meta name="description" content="Polityka prywatności aplikacji treningowej Z NIM NIE ROBIĘ. Brak kont, reklam i śledzenia, wszystkie dane zostają lokalnie na urządzeniu.">
+<link rel="canonical" href="https://znimnierobie.pl/privacy/">
+<link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Z NIM NIE ROBIĘ">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:title" content="Polityka prywatności aplikacji Z NIM NIE ROBIĘ">
+<meta property="og:description" content="Polityka prywatności aplikacji treningowej Z NIM NIE ROBIĘ. Brak kont, reklam i śledzenia, wszystkie dane zostają lokalnie na urządzeniu.">
+<meta property="og:url" content="https://znimnierobie.pl/privacy/">
+<meta property="og:image" content="https://znimnierobie.pl/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Polityka prywatności aplikacji treningowej Z NIM NIE ROBIĘ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Polityka prywatności aplikacji Z NIM NIE ROBIĘ">
+<meta name="twitter:description" content="Polityka prywatności aplikacji treningowej Z NIM NIE ROBIĘ. Brak kont, reklam i śledzenia, wszystkie dane zostają lokalnie na urządzeniu.">
+<meta name="twitter:image" content="https://znimnierobie.pl/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": "https://znimnierobie.pl/privacy/#webpage",
+  "url": "https://znimnierobie.pl/privacy/",
+  "name": "Polityka prywatności aplikacji Z NIM NIE ROBIĘ",
+  "description": "Polityka prywatności aplikacji treningowej Z NIM NIE ROBIĘ. Brak kont, reklam i śledzenia, wszystkie dane zostają lokalnie na urządzeniu.",
+  "inLanguage": ["pl", "en", "pt-BR"],
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://znimnierobie.pl/#website",
+    "url": "https://znimnierobie.pl/",
+    "name": "Z NIM NIE ROBIĘ"
+  },
+  "about": {
+    "@type": "Organization",
+    "@id": "https://znimnierobie.pl/#organization",
+    "name": "Z NIM NIE ROBIĘ"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "@id": "https://znimnierobie.pl/privacy/#breadcrumb",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Z NIM NIE ROBIĘ",
+      "item": "https://znimnierobie.pl/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Polityka prywatności",
+      "item": "https://znimnierobie.pl/privacy/"
+    }
+  ]
+}
+</script>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #07111F;
     --bg-2: #0F2541;
     --text: #E8EEF6;
@@ -16,13 +78,27 @@
     --border: rgba(255,255,255,0.08);
     --card: rgba(255,255,255,0.03);
   }
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 100;
+    background-color: var(--accent);
+    color: var(--bg);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 700;
+  }
+  .skip-link:focus {
+    left: 12px;
+  }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
     background-attachment: fixed;
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     line-height: 1.65;
     font-size: 16px;
     min-height: 100vh;
@@ -61,6 +137,8 @@
     color: var(--accent);
     border-left: 3px solid var(--accent);
     padding-left: 12px;
+    scroll-margin-top: 24px;
+    text-wrap: balance;
   }
   h3 {
     font-size: 18px;
@@ -90,20 +168,27 @@
   tr:last-child td { border-bottom: none; }
   .lang-switch {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     justify-content: center;
     margin-bottom: 24px;
   }
   .lang-switch button, .lang-switch a {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: var(--card);
     border: 1px solid var(--border);
     color: var(--text-dim);
-    padding: 8px 16px;
-    border-radius: 6px;
+    padding: 10px 18px;
+    border-radius: 8px;
     cursor: pointer;
     font-size: 14px;
     text-decoration: none;
-    transition: all 0.2s;
+    touch-action: manipulation;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
   }
   .lang-switch button.active {
     background: var(--accent);
@@ -117,6 +202,9 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .lang-switch button, .lang-switch a { transition: none; }
+  }
   .section-en, .section-pt { display: none; }
   body.en .section-pl, body.en .section-pt { display: none; }
   body.en .section-en { display: block; }
@@ -126,44 +214,57 @@
     margin-top: 64px;
     padding-top: 24px;
     border-top: 1px solid var(--border);
-    text-align: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
     color: var(--text-dim);
     font-size: 14px;
   }
-  footer a { margin: 0 8px; }
+  footer a {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 10px;
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Przejdź do treści</a>
 <div class="wrap">
 
   <header>
     <div class="brand">Z NIM NIE ROBIĘ · BJJ Timer</div>
     <h1 id="title">Polityka prywatności</h1>
-    <div class="meta" id="meta">Obowiązuje od 17 kwietnia 2026 · ostatnia zmiana 18 listopada 2026</div>
+    <div class="meta" id="meta">Obowiązuje od 17 kwietnia 2026 · ostatnia zmiana 2 grudnia 2026</div>
   </header>
 
   <div class="lang-switch" role="group" aria-label="Language">
-    <button id="btn-pl" class="active" type="button" onclick="setLang('pl')">Polski</button>
-    <button id="btn-en" type="button" onclick="setLang('en')">English</button>
-    <button id="btn-pt" type="button" onclick="setLang('pt')">Português</button>
+    <button id="btn-pl" class="active" type="button" aria-pressed="true">Polski</button>
+    <button id="btn-en" type="button" aria-pressed="false">English</button>
+    <button id="btn-pt" type="button" aria-pressed="false">Português</button>
   </div>
 
+  <main id="main-content">
   <!-- ============ PL ============ -->
   <section class="section-pl">
 
     <h2>1. Kto odpowiada za aplikację</h2>
-    <p>Aplikacja mobilna i webowa <strong>„Z NIM NIE ROBIĘ”</strong> służy trenerom brazylijskiego jiu-jitsu oraz grapplingu do układania par, odliczania rund i rotacji zawodników na macie.</p>
-    <p>Administratorem aplikacji jest jej autor, Szymon Drożdż. We wszystkich sprawach związanych z prywatnością możesz napisać bezpośrednio na adres <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
+    <p>Aplikacja mobilna i webowa <strong>„Z NIM NIE ROBIĘ”</strong> powstała dla trenerów brazylijskiego jiu-jitsu oraz grapplingu, którzy na co dzień prowadzą sparingi, zadaniówki i drille na sali. Program odlicza rundy, układa pary według wagi oraz stażu i pilnuje rotacji składów.</p>
+    <p>Administratorem aplikacji jest jej autor, Szymon Drożdż. Pytania o prywatność kieruj na <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
 
     <h2>2. Jakie dane trafiają do aplikacji i gdzie zostają</h2>
-    <p>Aplikacja <strong>nie zbiera, nie wysyła ani nie udostępnia</strong> żadnych danych osobowych poza Twoje urządzenie. Nie ma własnego serwera bazodanowego ani kont użytkowników.</p>
-    <p>Wszystkie informacje wpisane przed treningiem, czyli pseudonimy zawodników, waga, staż, kategoria wiekowa, historia rund oraz wybrane czasy przerw, zapisują się wyłącznie w pamięci wewnętrznej urządzenia w magazynie <code>AsyncStorage</code>.</p>
+    <p>Aplikacja <strong>nie zbiera, nie wysyła ani nie udostępnia</strong> żadnych danych osobowych poza urządzenie. Nie prowadzimy zdalnego serwera bazodanowego ani kont użytkowników.</p>
+    <p>Wszystkie informacje wpisane przed zajęciami, w tym pseudonimy zawodników, waga, staż, kategoria wiekowa, wybrane czasy przerw oraz historia stoczonych rund, zapisują się wyłącznie w pamięci wewnętrznej urządzenia w magazynie <code>AsyncStorage</code>.</p>
 
     <h2>3. Brak analityki, reklam i zewnętrznych skryptów</h2>
-    <p>W kodzie aplikacji nie ma Google Analytics, Firebase Analytics ani żadnego innego systemu statystyk. Nie wpinamy narzędzi reklamowych, identyfikatorów śledzących, zewnętrznych SDK marketingowych ani usług raportowania błędów pokroju Sentry czy Crashlytics. Do prowadzenia treningu nie jest potrzebne konto ani dostęp do internetu.</p>
+    <p>Kod programu nie ładuje Google Analytics, Firebase Analytics, Crashlytics ani Sentry. Nie ma tu sieci reklamowych, identyfikatorów śledzących ani zewnętrznych bibliotek marketingowych. Trening przeprowadzisz od pierwszego do ostatniego gongu całkowicie offline.</p>
 
     <h2>4. Uprawnienia na urządzeniu z Androidem</h2>
-    <p>Wersja mobilna korzysta wyłącznie z uprawnień technicznych potrzebnych do działania zegara i dźwięków na sali.</p>
+    <p>Wersja mobilna korzysta tylko z uprawnień technicznych potrzebnych do pracy zegara na macie.</p>
     <table>
       <tr><th>Uprawnienie</th><th>Do czego służy na treningu</th></tr>
       <tr><td>Pamięć lokalna aplikacji</td><td>Zapis bazy klubowej, historii sesji i ustawień rund na urządzeniu</td></tr>
@@ -171,23 +272,23 @@
       <tr><td>Wibracje</td><td>Krótkie potwierdzenie dotykowe przy przełącznikach</td></tr>
       <tr><td>Utrzymanie podświetlenia ekranu</td><td>Blokada wygaszania tabletu lub telefonu w trakcie rundy</td></tr>
     </table>
-    <p>Aplikacja nie prosi o dostęp do lokalizacji, książki adresowej, aparatu, mikrofonu, galerii zdjęć ani wiadomości SMS.</p>
+    <p>Program nigdy nie pyta o lokalizację, książkę adresową, aparat, mikrofon, galerię zdjęć ani wiadomości SMS.</p>
 
     <h2>5. Pamięć przeglądarki i pliki cookies</h2>
-    <p>Wersja instalowana na telefonie i tablecie nie korzysta z plików cookies ani identyfikatorów reklamowych.</p>
-    <p>Wersja przeglądarkowa pod adresem <code>znimnierobie.pl</code> zapisuje skład i ustawienia w lokalnej pamięci przeglądarki (<code>localStorage</code>). Te wpisy zostają w Twojej przeglądarce i nie są przesyłane na żaden serwer.</p>
+    <p>Aplikacja na telefon i tablet nie używa plików cookies.</p>
+    <p>Wersja przeglądarkowa pod adresem <code>znimnierobie.pl</code> trzyma skład klubu i ustawienia zegara w standardowej pamięci <code>localStorage</code> Twojej przeglądarki, skąd żadne wpisy nie wychodzą w sieć.</p>
 
     <h2>6. Udostępnianie danych podmiotom trzecim</h2>
-    <p>Autor aplikacji nie ma dostępu do Twojej bazy zawodników i nie przekazuje żadnych danych zewnętrznym firmom.</p>
+    <p>Autor nie ma wglądu w Twoją bazę zawodników. Żadne dane nie trafiają do firm zewnętrznych.</p>
 
     <h2>7. Grupy dziecięce na treningu</h2>
-    <p>Program powstał jako narzędzie pracy dla pełnoletnich trenerów i instruktorów sportów walki, a nie jako aplikacja dla dzieci poniżej 13 roku życia. Oznaczenie kategorii <code>KID</code> pozwala trenerowi bezpiecznie oddzielić grupy dziecięce od dorosłych na własnym tablecie klubowym.</p>
+    <p>Narzędzie służy pełnoletnim trenerom i instruktorom sportów walki, a nie dzieciom poniżej 13 roku życia. Oznaczenie <code>KID</code> pomaga wyłącznie prowadzącemu bezpiecznie oddzielić pary dziecięce od dorosłych na własnym tablecie klubowym.</p>
 
     <h2>8. Jak usunąć zapisane dane</h2>
-    <p>Masz pełną kontrolę nad zawartością bazy na swoim urządzeniu. Pojedynczego zawodnika skasujesz ikoną kosza w oknie bazy klubowej, pojedynczy trening usuniesz w oknie statystyk, a wyczyszczenie danych przeglądarki lub odinstalowanie aplikacji z telefonu bezpowrotnie usuwa wszystkie zapisane informacje.</p>
+    <p>Nad zawartością bazy masz pełną kontrolę. Pojedynczego zawodnika usuniesz ikoną kosza w oknie bazy klubowej, zapisany trening skasujesz w widoku statystyk, natomiast wyczyszczenie danych witryny w przeglądarce albo odinstalowanie aplikacji z urządzenia wymazuje wszystkie informacje bezpowrotnie.</p>
 
     <h2>9. Zmiany dokumentu i kontakt</h2>
-    <p>Jeśli w przyszłości zmieni się zakres działania programu, zaktualizowana treść polityki prywatności pojawi się pod stałym adresem <strong><a href="https://znimnierobie.pl/privacy">znimnierobie.pl/privacy</a></strong>. Pytania dotyczące ochrony prywatności kieruj na adres <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
+    <p>Gdy zmienią się funkcje programu, zaktualizowana polityka prywatności ukaże się pod stałym adresem <strong><a href="https://znimnierobie.pl/privacy/">znimnierobie.pl/privacy</a></strong>. W każdej sprawie dotyczącej ochrony prywatności pisz bezpośrednio na <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
 
   </section>
 
@@ -273,50 +374,20 @@
     <p>Você pode apagar qualquer atleta pelo ícone de lixeira no Banco do Clube, excluir sessões antigas na tela de Estatísticas, limpar os dados do navegador ou desinstalar o aplicativo para remover tudo do aparelho.</p>
 
     <h2>9. Atualizações desta política e contato</h2>
-    <p>Se o funcionamento do aplicativo mudar no futuro, a versão atualizada deste documento ficará sempre publicada em <strong><a href="https://znimnierobie.pl/privacy">znimnierobie.pl/privacy</a></strong>. Em caso de dúvidas, escreva para <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
+    <p>Se o funcionamento do aplicativo mudar no futuro, a versão atualizada deste documento ficará sempre publicada em <strong><a href="https://znimnierobie.pl/privacy/">znimnierobie.pl/privacy</a></strong>. Em caso de dúvidas, escreva para <strong><a href="mailto:drozdz.szymon@gmail.com">drozdz.szymon@gmail.com</a></strong>.</p>
 
   </section>
+  </main>
 
   <footer>
-    <a href="https://znimnierobie.pl">znimnierobie.pl</a> ·
+    <a id="footer-home" href="/">Timer Z NIM NIE ROBIĘ</a> ·
     <a href="https://github.com/drozdzszymon/z-nim-nie-robie">GitHub</a> ·
     <a id="footer-contact" href="mailto:drozdz.szymon@gmail.com">Kontakt</a>
   </footer>
 
 </div>
 
-<script>
-  function setLang(lang) {
-    document.body.classList.toggle('en', lang === 'en');
-    document.body.classList.toggle('pt', lang === 'pt');
-    document.getElementById('btn-pl').classList.toggle('active', lang === 'pl');
-    document.getElementById('btn-en').classList.toggle('active', lang === 'en');
-    document.getElementById('btn-pt').classList.toggle('active', lang === 'pt');
-    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
-    var titles = { pl: 'Polityka prywatności', en: 'Privacy policy', pt: 'Política de privacidade' };
-    var metas = {
-      pl: 'Obowiązuje od 17 kwietnia 2026 · ostatnia zmiana 18 listopada 2026',
-      en: 'Effective April 17, 2026 · last updated November 18, 2026',
-      pt: 'Vigente desde 17 de abril de 2026 · atualizado em 18 de novembro de 2026'
-    };
-    var contacts = { pl: 'Kontakt', en: 'Contact', pt: 'Contato' };
-    var resolved = titles[lang] ? lang : 'en';
-    document.getElementById('title').textContent = titles[resolved];
-    document.getElementById('meta').textContent = metas[resolved];
-    document.getElementById('footer-contact').textContent = contacts[resolved];
-    document.title = titles[resolved] + ' · Z NIM NIE ROBIĘ';
-    try { localStorage.setItem('privacy-lang', resolved); } catch(e) {}
-  }
-  try {
-    var saved = localStorage.getItem('privacy-lang');
-    if (saved === 'en' || saved === 'pt' || saved === 'pl') setLang(saved);
-    else {
-      var navLang = (navigator.language || '').toLowerCase();
-      if (navLang.indexOf('pt') === 0) setLang('pt');
-      else if (navLang.indexOf('pl') !== 0) setLang('en');
-    }
-  } catch(e) {}
-</script>
+<script src="/privacy/privacy.js" defer></script>
 
 </body>
 </html>

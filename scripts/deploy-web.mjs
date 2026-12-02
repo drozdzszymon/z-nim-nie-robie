@@ -10,7 +10,7 @@
 
 import { Client } from "basic-ftp";
 import { constants } from "node:fs";
-import { access, mkdir, readdir, readFile } from "node:fs/promises";
+import { access, lstat, mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath } from "node:url";
@@ -20,16 +20,80 @@ const root = path.resolve(__dirname, "..");
 const distDir = path.join(root, "dist");
 const configPath = path.join(root, ".secrets", "ftp.json");
 
-const listOnly = process.argv.includes("--list");
+const ALLOWED_DOT_FILES = new Set([".htaccess"]);
+
+export function resolveFtpsAccessOptions(config, argv = []) {
+  if (!config || typeof config.host !== "string" || !config.host.trim()) {
+    throw new Error("Missing FTPS host in configuration.");
+  }
+  const allowInsecure = argv.includes("--allow-insecure-ftp");
+  const allowSelfSigned = argv.includes("--allow-self-signed");
+  const secure = config.secure ?? true;
+  if (secure === false && !allowInsecure) {
+    throw new Error("Refusing unencrypted FTP transfer (set secure: true or pass --allow-insecure-ftp).");
+  }
+  const rejectUnauthorized = config.rejectUnauthorized ?? true;
+  if (rejectUnauthorized === false && !allowSelfSigned) {
+    throw new Error("Refusing disabled TLS certificate validation without --allow-self-signed.");
+  }
+  const normalizedHost = config.host.trim();
+  const explicitTlsServername =
+    typeof config.tlsServername === "string" && config.tlsServername.trim().length > 0
+      ? config.tlsServername.trim()
+      : normalizedHost.toLowerCase() === "znimnierobie.pl"
+        ? "ftp.cyber-folks.pl"
+        : null;
+
+  return {
+    host: normalizedHost,
+    port: config.port ?? 21,
+    user: config.user,
+    password: config.password,
+    secure,
+    secureOptions: {
+      minVersion: "TLSv1.2",
+      rejectUnauthorized,
+      checkServerIdentity: (host, cert) => {
+        const directErr = tls.checkServerIdentity(host, cert);
+        if (!directErr) return undefined;
+        if (explicitTlsServername && !tls.checkServerIdentity(explicitTlsServername, cert)) {
+          return undefined;
+        }
+        return directErr;
+      },
+    },
+  };
+}
+
+export async function validateDeployBundleTree(targetDir) {
+  async function walk(currentDir) {
+    const entries = await readdir(currentDir);
+    for (const name of entries) {
+      if (name.startsWith(".") && !ALLOWED_DOT_FILES.has(name)) {
+        throw new Error(`Disallowed hidden entry in deploy bundle: ${name}`);
+      }
+      const fullPath = path.join(currentDir, name);
+      const st = await lstat(fullPath);
+      if (st.isSymbolicLink()) {
+        throw new Error(`Refusing symbolic link in deploy bundle: ${name}`);
+      }
+      if (st.isDirectory()) {
+        await walk(fullPath);
+      }
+    }
+  }
+  await walk(targetDir);
+}
 
 async function main() {
+  const listOnly = process.argv.includes("--list");
   // Load config
   let config;
   try {
     config = JSON.parse(await readFile(configPath, "utf8"));
   } catch (_err) {
-    console.error(`✖ Cannot read FTP config at ${configPath}`);
-    console.error("  Create .secrets/ftp.json with { host, port, user, password, secure, remoteDir }.");
+    console.error(`✖ Cannot read FTPS config at ${configPath}`);
+    console.error("  Provide .secrets/ftp.json with required FTPS connection settings.");
     process.exit(1);
   }
 
@@ -41,32 +105,18 @@ async function main() {
       console.error("  Run `npx expo export --platform web` first.");
       process.exit(1);
     }
+    await validateDeployBundleTree(distDir);
   }
 
   const client = new Client(30_000);
   client.ftp.verbose = false;
 
   try {
-    await client.access({
-      host: config.host,
-      port: config.port ?? 21,
-      user: config.user,
-      password: config.password,
-      secure: config.secure ?? false,
-      secureOptions: {
-        rejectUnauthorized: config.rejectUnauthorized ?? true,
-        checkServerIdentity: (host, cert) => {
-          const directErr = tls.checkServerIdentity(host, cert);
-          if (!directErr) return undefined;
-          const fallbackHost = config.tlsServername ?? "ftp.cyber-folks.pl";
-          if (!tls.checkServerIdentity(fallbackHost, cert)) return undefined;
-          return directErr;
-        },
-      },
-    });
+    const accessOpts = resolveFtpsAccessOptions(config, process.argv);
+    await client.access(accessOpts);
 
     const remoteDir = config.remoteDir || "/";
-    console.log(`✔ Connected to ${config.host} as ${config.user}`);
+    console.log(`✔ Connected to ${accessOpts.host}`);
 
     if (listOnly) {
       const list = await client.list(remoteDir);
@@ -87,7 +137,16 @@ async function main() {
       const baseRemote = remoteDir.endsWith("/") ? remoteDir : `${remoteDir}/`;
 
       for (const item of remoteEntries) {
-        if (!distEntries.has(item.name)) continue;
+        if (
+          !item.name ||
+          item.name === "." ||
+          item.name === ".." ||
+          item.name.includes("/") ||
+          item.name.includes("\\") ||
+          !distEntries.has(item.name)
+        ) {
+          continue;
+        }
         const remoteItemPath = `${baseRemote}${item.name}`;
         const localBackupPath = path.join(backupDir, item.name);
         if (item.isDirectory) {
@@ -119,4 +178,6 @@ async function main() {
   }
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

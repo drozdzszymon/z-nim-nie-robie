@@ -1,27 +1,36 @@
-# PHP handler (zachowany z oryginalnej konfiguracji)
-AddHandler application/x-httpd-php84 php
+# ============================================
+# Blokada wykonywania skryptów serwerowych w statycznym katalogu aplikacji
+# ============================================
+<FilesMatch "\.ph(p[0-9]?|tml)$">
+    Require all denied
+</FilesMatch>
 
 # ============================================
-# SPA fallback dla aplikacji webowej Expo
+# Routing i kanoniczne adresy dla aplikacji webowej
 # ============================================
+ErrorDocument 404 /404.html
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Nie przekierowuj istniejących plików i folderów
-    # (to obsłuży /privacy/, /favicon.ico, /_expo/..., /assets/... itd.)
+    # Przekierowanie nieszyfrowanego ruchu HTTP oraz wariantu www na https://znimnierobie.pl
+    RewriteCond %{HTTP_HOST} ^(?:www\.)?znimnierobie\.pl$ [NC]
+    RewriteCond %{HTTPS} !=on [OR]
+    RewriteCond %{HTTP_HOST} ^www\.znimnierobie\.pl$ [NC]
+    RewriteRule ^ https://znimnierobie.pl%{REQUEST_URI} [R=301,L]
+
+    # Istniejące pliki i katalogi serwowane bezpośrednio z kodem 200;
+    # nieistniejące ścieżki zwracają prawdziwy kod HTTP 404 z /404.html (brak soft 404).
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
-
-    # Wszystko inne → index.html (SPA routing)
-    RewriteRule ^ index.html [L]
 </IfModule>
 
 # ============================================
 # Kompresja
 # ============================================
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml application/xml text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
 </IfModule>
 
 # ============================================
@@ -34,16 +43,23 @@ AddHandler application/x-httpd-php84 php
     ExpiresByType text/html "access plus 0 seconds"
 
     # Statyczne assety z hash w nazwie - długi cache
-    <FilesMatch "\.(js|css|png|jpg|jpeg|gif|svg|woff|woff2|ttf|eot|ico|mp3)$">
+    <FilesMatch "\.(js|css|png|webp|jpg|jpeg|gif|svg|woff|woff2|ttf|eot|ico|mp3)$">
         ExpiresDefault "access plus 1 year"
     </FilesMatch>
 </IfModule>
 
 # ============================================
-# Bezpieczeństwo - podstawowe nagłówki
+# Nagłówki bezpieczeństwa HTTP
 # ============================================
 <IfModule mod_headers.c>
-    Header set X-Content-Type-Options "nosniff"
-    Header set X-Frame-Options "SAMEORIGIN"
-    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header always set Cross-Origin-Embedder-Policy "require-corp"
+    Header always set X-Permitted-Cross-Domain-Policies "none"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 </IfModule>

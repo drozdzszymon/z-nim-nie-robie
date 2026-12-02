@@ -34,11 +34,17 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# security audit temporary artifacts
+.ship-safe/
 
 # typescript
 *.tsbuildinfo
 *.code-workspace
+!z-nim-nie-robie.code-workspace
 
 app-example
 

@@ -4,6 +4,29 @@ Registro das mudanças lançadas no **Z NIM NIE ROBIĘ**, seguindo [Keep a Chang
 
 Outros idiomas estão disponíveis em [Polski](CHANGELOG.md) e [English](CHANGELOG.en.md).
 
+## [2.4.0] (2026-12-02)
+
+Solver mais rápido em bitmask de 32 bits, correções de descanso e acessibilidade WCAG 2.2 AA, reforço de segurança e SEO na versão web (`CSP`, `HSTS`, `robots.txt`, `sitemap.xml`, `404.html`) e documentação técnica completa.
+
+### Adicionado
+- Documentação técnica principal em `DOKUMENTACJA.md` e configuração de workspace do VS Code em `z-nim-nie-robie.code-workspace`.
+- Template `public/index.html` com cartão Open Graph (`public/og-image.png`), dados estruturados Schema.org JSON-LD, `public/manifest.webmanifest` e conteúdo semântico pré-hidratação.
+- Arquivos `public/robots.txt` (RFC 9309 com `Content-Signal`), `public/sitemap.xml`, página `public/404.html` e atalhos diretos para `/privacy/`.
+- Confirmação antes de apagar treinos salvos nas Estatísticas, restauração de foco ao fechar modais e logotipos WebP otimizados para navegador (reduzindo o `LCP` móvel de 23,1 s para 0,65 s).
+
+### Alterado
+- Substituída a memoização com `BigInt`/`Map` em `matchmaker.ts` por array plano e máscaras de 32 bits e acelerada a escolha de pares mistos em `training-helpers.ts`.
+- Ampliadas as áreas de toque em telas de `360 px` para no mínimo `44x44 px` e completados os rótulos e papéis ARIA (`0` violações no `axe-core`).
+- Em `public/.htaccess`, substituída a regra de soft 404 por `ErrorDocument 404 /404.html`, adicionado redirecionamento HTTP para HTTPS, bloqueio de PHP e cabeçalhos `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP` e `Permissions-Policy` com script externo em `public/privacy/privacy.js`.
+- Script `scripts/deploy-web.mjs` passa a exigir FTPS (`TLSv1.2+`) por padrão e valida a pasta `dist/` contra links simbólicos e arquivos ocultos inesperados antes do envio.
+- Atualizados pacotes da linha Expo SDK 58 (`expo 58.0.26`, `expo-router 58.0.32`, `react-native-reanimated 4.8.0`, `react-native-screens 4.30.1`) e `minimatch` para `11.0.9`, além da remoção de 18 imagens duplicadas.
+- Versão elevada para `2.4.0`, `android.versionCode` de `15` para `16` e `ios.buildNumber` de `3` para `4`.
+
+### Corrigido
+- Ajustado o critério de desempate em `chooseByeCandidate` para descansar primeiro o atleta isolado em traje minoritário (`GI` ou `NO-GI`) preservando o rodízio nas rodadas seguintes.
+- O descanso de uma rodada (`DESCANSA 1 RODADA`) passa a gravar o slot exato da rodada, mantendo a pausa marcada durante a luta ativa em todos os modos e na divisão de peso.
+- Aplicado o limite mínimo de 10 kg em `sanitizeStoredPlayers`, evitada duplicação ao salvar sessão concluída e corrigidos cortes de apelidos longos e contraste de cores no tema escuro.
+
 ## [2.3.0] (2026-11-18)
 
 Atualização da base para Expo SDK 58, React Native 0.88.1 e `expo-audio`, junto com revisão completa dos textos da interface, da página de privacidade e da documentação.
@@ -112,6 +135,7 @@ Primeira versão publicada no Google Play em polonês, inglês e português do B
 
 Primeira versão interna distribuída diretamente via arquivo APK fora da Google Play.
 
+[2.4.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.4
 [2.3.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.3
 [2.2.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.2
 [2.1.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.1

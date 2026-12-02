@@ -1,0 +1,26 @@
+{
+  "folders": [
+    {
+      "name": "z-nim-nie-robie",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.encoding": "utf8",
+    "files.eol": "\n",
+    "files.exclude": {
+      "**/.expo": true,
+      "**/dist": true,
+      "**/web-build": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/.expo": true,
+      "**/dist": true,
+      "**/web-build": true,
+      "**/backups": true,
+      "**/package-lock.json": true
+    },
+    "typescript.tsdk": "node_modules/typescript/lib"
+  }
+}

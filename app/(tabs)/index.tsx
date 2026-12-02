@@ -3,14 +3,17 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { Alert, Dimensions, Image, Linking, Modal, PixelRatio, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Linking, Modal, PixelRatio, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import {
     buildTriadZadaniowkiGroupsWithResting,
     calcBestWeightThreshold,
+    computeOneRoundRestSlot,
     extractActiveStagePairs,
     getNormalizedPlayerSkillLevel,
     getTriadStageRoles,
+    getWeightDivisionSlot,
     parsePlayerWeight,
+    resolveOneRoundRestForSlot,
     sanitizeDecimalWeightInput,
     sanitizeStoredPlayers,
     sanitizeTrainingHistory,
@@ -36,11 +39,28 @@ import {
     TrainingSessionPair,
 } from './types';
 
-const APP_LOGOS = {
-  PL: require('../../assets/logo_pl.png'),
-  EN: require('../../assets/logo_en.png'),
-  PT: require('../../assets/logo_pt.png'),
+const APP_LOGOS = Platform.OS === 'web'
+  ? {
+      PL: require('../../assets/logo_pl_web.webp'),
+      EN: require('../../assets/logo_en_web.webp'),
+      PT: require('../../assets/logo_pt_web.webp'),
+    }
+  : {
+      PL: require('../../assets/logo_pl.png'),
+      EN: require('../../assets/logo_en.png'),
+      PT: require('../../assets/logo_pt.png'),
+    };
+
+const LOGO_ASPECT_RATIOS: Record<Language, number> = {
+  PL: 462 / 600,
+  EN: 452 / 600,
+  PT: 464 / 600,
 };
+
+const WEB_MAIN_PROPS = Platform.OS === 'web' ? ({ role: 'main' } as any) : {};
+const WEB_H1_PROPS = Platform.OS === 'web' ? ({ accessibilityRole: 'header', 'aria-level': 1 } as any) : { accessibilityRole: 'header' as const };
+const WEB_PRIVACY_LINK_PROPS = Platform.OS === 'web' ? ({ href: '/privacy/' } as any) : {};
+const WEB_LOGO_PRIORITY_PROPS = Platform.OS === 'web' ? ({ fetchPriority: 'high' } as any) : {};
 
 const SKILL_KEYS: Record<number, TranslationKey> = {
   1: 'skillBeginner',
@@ -61,6 +81,8 @@ const COLORS = {
   accentMainStrong: '#FFC247',
   accentCool: '#49C6FF',
   accentAlert: '#FF4D6D',
+  accentAlertBg: '#C41E3A',
+  accentAlertText: '#FF7A93',
   borderSoft: '#243244',
   borderStrong: '#31445D',
 };
@@ -69,10 +91,10 @@ const COLORS = {
 // Single source of truth for category-coded pair cards & legend.
 // Used everywhere pairs are rendered (sparingi, zadaniówki trójki/dwójki, drille).
 const PAIR_CATEGORY_COLORS = {
-  KID_GI:      '#5A6CFF', // niebieski
+  KID_GI:      '#7385FF', // niebieski (WCAG AA >= 4.5:1 na bgPanel)
   KID_NO_GI:   '#49C6FF', // jasny cyan
   ADULT_GI:    '#F7B733', // pomarańczowy
-  ADULT_NO_GI: '#FF4D6D', // czerwony
+  ADULT_NO_GI: '#FF6B85', // czerwono-koralowy (WCAG AA >= 4.5:1 na ciemnym tle)
 } as const;
 
 const PAIR_CATEGORY_LABELS: Record<keyof typeof PAIR_CATEGORY_COLORS, string> = {
@@ -243,9 +265,9 @@ const TOGGLE_TONES = {
     textColor: COLORS.accentCool,
   },
   female: {
-    backgroundColor: 'rgba(255, 77, 109, 0.18)',
-    borderColor: 'rgba(255, 77, 109, 0.5)',
-    textColor: COLORS.accentAlert,
+    backgroundColor: 'rgba(255, 77, 109, 0.16)',
+    borderColor: 'rgba(255, 122, 147, 0.48)',
+    textColor: COLORS.accentAlertText,
   },
 } as const;
 
@@ -258,7 +280,7 @@ const LANGUAGE_KEY = 'BJJ_LANGUAGE';
 const getTriadRoleAccent = (role: string, fallback: string) => {
     if (role === '[A]') return COLORS.accentMain;
     if (role === '[B]') return COLORS.accentCool;
-    if (role === '[C]') return COLORS.accentAlert;
+    if (role === '[C]') return COLORS.accentAlertText;
     return fallback;
 };
 
@@ -271,16 +293,6 @@ const getTriadRoleOrder = (role: string) => {
 
 
 type ResponsiveDensity = 'large' | 'medium' | 'compact';
-
-type ResponsiveMatchCardProps = {
-  leftName: string;
-  rightName: string;
-  leftColor: string;
-  rightColor: string;
-  cardWidth: number;
-  cardHeight: number;
-  layout?: 'auto' | 'row' | 'stacked';
-};
 
 const clamp = (min: number, value: number, max: number) => {
   return Math.max(min, Math.min(value, max));
@@ -350,6 +362,7 @@ const getTopBarMetrics = (width: number, height: number) => {
 const getBottomBarMetrics = (width: number, height: number) => {
   const density = getResponsiveDensity(width, height);
   const wrap = width < 1050;
+  const compactNarrow = width < 420;
 
   if (density === 'large') {
     return {
@@ -377,10 +390,10 @@ const getBottomBarMetrics = (width: number, height: number) => {
 
   return {
     wrap: width < 900,
-    buttonFont: 16,
-    buttonPaddingVertical: 10,
-    buttonPaddingHorizontal: 14,
-    buttonMinWidth: 150,
+    buttonFont: compactNarrow ? 14 : 16,
+    buttonPaddingVertical: compactNarrow ? 11 : 10,
+    buttonPaddingHorizontal: compactNarrow ? 10 : 14,
+    buttonMinWidth: compactNarrow ? 128 : 150,
     gap: 8,
     estimatedHeight: width < 900 ? 118 : 76,
   };
@@ -597,238 +610,6 @@ const getFittedFontSize = (
   return clamp(minFont, Math.min(fromWidth, fromHeight), maxFont);
 };
 
-const _ResponsiveMatchCard = ({
-  leftName,
-  rightName,
-  leftColor,
-  rightColor,
-  cardWidth,
-  cardHeight,
-  layout = 'auto',
-}: ResponsiveMatchCardProps) => {
-  const longestName = Math.max(leftName.length, rightName.length);
-  const effectiveCardWidth = Math.max(112, cardWidth - 24);
-  const effectiveCardHeight = Math.max(88, cardHeight - 12);
-  const stacked =
-    layout === 'stacked'
-      ? true
-      : layout === 'row'
-        ? false
-        : effectiveCardWidth < 250 || (longestName >= 10 && effectiveCardWidth < 330);
-
-  const horizontalPadding = clamp(10, effectiveCardWidth * 0.04, 18);
-  const verticalPadding = clamp(4, effectiveCardHeight * 0.052, 9);
-  const vsGap = clamp(4, effectiveCardHeight * 0.04, 8);
-  const vsBadgeHeight = clamp(16, effectiveCardHeight * 0.12, 22);
-  const slotWidth = stacked
-    ? effectiveCardWidth - horizontalPadding * 2
-    : (effectiveCardWidth - horizontalPadding * 2 - vsGap) / 2;
-  const slotHeight = stacked
-    ? Math.max(26, (effectiveCardHeight - verticalPadding * 2 - vsBadgeHeight - vsGap * 2) / 2)
-    : effectiveCardHeight - verticalPadding * 2;
-
-  const nameFont = getFittedFontSize(
-    Math.max(62, slotWidth - 2),
-    slotHeight,
-    longestName,
-    15,
-    stacked ? 40 : 42,
-    stacked ? 0.74 : 0.84,
-    stacked ? 0.5 : 0.44,
-  );
-  const vsFont = clamp(8, nameFont * 0.18, 11);
-  const slotMinHeight = Math.max(26, slotHeight);
-  const nameLineHeight = Math.round(nameFont * 0.96);
-  const vsLineHeight = Math.round(vsFont * 1.04);
-
-  return (
-    <View style={styles.matchCard}>
-      <View style={styles.matchCardAccentRail}>
-        <View style={[styles.matchCardAccentSegment, { backgroundColor: leftColor }]} />
-        <View style={[styles.matchCardAccentSegment, { backgroundColor: rightColor }]} />
-      </View>
-      <View
-        style={[
-          styles.responsiveCardInner,
-          stacked ? styles.responsiveCardInnerStacked : styles.responsiveCardInnerRow,
-          { paddingHorizontal: horizontalPadding, paddingVertical: verticalPadding, gap: stacked ? 8 : 6 },
-        ]}
-      >
-        <View
-          style={[
-            styles.responsiveNameSlot,
-            styles.responsiveMatchNameSlot,
-            stacked && styles.responsiveNameSlotStacked,
-            { minHeight: slotMinHeight, height: slotMinHeight },
-          ]}
-        >
-          <Text
-            style={[
-              styles.responsiveNameText,
-              styles.responsiveMatchNameText,
-              {
-                fontSize: nameFont,
-                lineHeight: nameLineHeight,
-                color: leftColor,
-              },
-            ]}
-            adjustsFontSizeToFit
-            minimumFontScale={0.4}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {leftName}
-          </Text>
-        </View>
-
-        <View style={[styles.responsiveVsBadge, { minHeight: vsBadgeHeight, height: vsBadgeHeight }]}>
-          <Text
-            style={[
-              styles.responsiveVsText,
-              {
-                fontSize: vsFont,
-                lineHeight: vsLineHeight,
-              },
-            ]}
-            numberOfLines={1}
-          >
-            VS
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.responsiveNameSlot,
-            styles.responsiveMatchNameSlot,
-            stacked && styles.responsiveNameSlotStacked,
-            { minHeight: slotMinHeight, height: slotMinHeight },
-          ]}
-        >
-          <Text
-            style={[
-              styles.responsiveNameText,
-              styles.responsiveMatchNameText,
-              {
-                fontSize: nameFont,
-                lineHeight: nameLineHeight,
-                color: rightColor,
-              },
-            ]}
-            adjustsFontSizeToFit
-            minimumFontScale={0.4}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {rightName}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};
-
-const ResponsiveMixedPairCard = ({
-  leftName,
-  rightName,
-  leftColor,
-  rightColor,
-  cardWidth,
-  cardHeight,
-}: ResponsiveMatchCardProps) => {
-  const effectiveCardWidth = Math.max(240, cardWidth - 20);
-  const effectiveCardHeight = Math.max(84, cardHeight - 10);
-  const horizontalPadding = clamp(16, effectiveCardWidth * 0.035, 28);
-  const verticalPadding = clamp(10, effectiveCardHeight * 0.12, 18);
-  const vsBadgeWidth = clamp(28, effectiveCardWidth * 0.04, 44);
-  const innerGap = clamp(8, effectiveCardWidth * 0.012, 16);
-  const slotWidth = Math.max(72, (effectiveCardWidth - horizontalPadding * 2 - vsBadgeWidth - innerGap * 2) / 2);
-  const slotHeight = Math.max(28, effectiveCardHeight - verticalPadding * 2);
-  const longestName = Math.max(leftName.length, rightName.length);
-  const nameFont = getFittedFontSize(
-    slotWidth,
-    slotHeight,
-    longestName,
-    18,
-    52,
-    0.78,
-    0.62,
-  );
-  const vsFont = clamp(9, nameFont * 0.2, 14);
-
-  return (
-    <View style={styles.matchCard}>
-      <View style={styles.matchCardAccentRail}>
-        <View style={[styles.matchCardAccentSegment, { backgroundColor: leftColor }]} />
-        <View style={[styles.matchCardAccentSegment, { backgroundColor: rightColor }]} />
-      </View>
-      <View
-        style={[
-          styles.mixedPairCardInner,
-          {
-            paddingHorizontal: horizontalPadding,
-            paddingVertical: verticalPadding,
-            gap: innerGap,
-          },
-        ]}
-      >
-        <View style={styles.mixedPairNameSlot}>
-          <Text
-            style={[
-              styles.mixedPairNameText,
-              {
-                fontSize: nameFont,
-                lineHeight: Math.round(nameFont * 1.02),
-                color: leftColor,
-              },
-            ]}
-            adjustsFontSizeToFit
-            minimumFontScale={0.35}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {leftName}
-          </Text>
-        </View>
-
-        <View style={[styles.responsiveVsBadge, styles.mixedPairVsBadge, { minWidth: vsBadgeWidth }]}>
-          <Text
-            style={[
-              styles.responsiveVsText,
-              styles.mixedPairVsText,
-              {
-                fontSize: vsFont,
-                lineHeight: Math.round(vsFont * 1.05),
-              },
-            ]}
-            numberOfLines={1}
-          >
-            VS
-          </Text>
-        </View>
-
-        <View style={styles.mixedPairNameSlot}>
-          <Text
-            style={[
-              styles.mixedPairNameText,
-              {
-                fontSize: nameFont,
-                lineHeight: Math.round(nameFont * 1.02),
-                color: rightColor,
-              },
-            ]}
-            adjustsFontSizeToFit
-            minimumFontScale={0.35}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {rightName}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};
-
 type ResponsiveTriadPrepCardProps = {
   leftRole: string;
   leftName: string;
@@ -872,7 +653,7 @@ const ResponsiveTriadPrepCard = ({
   const hasRestPlayer = Boolean(restRole && restName);
   const hasRestArea = hasRestRole || reserveRestSpace;
   const isDuoCard = !hasRestArea;
-  const effectiveRestRoleColor = restRoleColor ?? COLORS.accentAlert;
+  const effectiveRestRoleColor = restRoleColor ?? COLORS.accentAlertText;
   const effectiveRestNameColor = restNameColor ?? COLORS.textPrimary;
   const effectiveCardWidth = Math.max(132, cardWidth - 14);
   const effectiveCardHeight = Math.max(72, cardHeight);
@@ -907,9 +688,15 @@ const ResponsiveTriadPrepCard = ({
         ? clamp(30, contentWidth * 0.12, 44)
         : clamp(34, contentWidth * 0.135, 50))
     : 0;
-  const _nameClusterGap = showRoles ? (isDuoCard ? 3 : 5) : 0;
-  const fighterNameWidth = Math.max(68, contentWidth - rolePillWidth * 2 - (showRoles ? (isDuoCard ? 8 : 12) : 0));
-  const restNameWidth = Math.max(60, contentWidth - rolePillWidth * 2 - (showRoles ? 12 : 0));
+  // Account for fightBox internal horizontal padding (10px * 2) so web bold uppercase names never clip.
+  const fighterNameWidth = Math.max(
+    64,
+    contentWidth - 20 - rolePillWidth * 2 - (showRoles ? (isDuoCard ? 8 : 12) : 0),
+  );
+  const restNameWidth = Math.max(
+    56,
+    contentWidth - 16 - rolePillWidth * 2 - (showRoles ? 12 : 0),
+  );
   const roleLineFont = showRoles
     ? clamp(10, Math.min(fighterRowHeight * 0.34, rolePillWidth * 0.28), 14)
     : 0;
@@ -921,13 +708,13 @@ const ResponsiveTriadPrepCard = ({
     fighterNameWidth,
     fighterNameHeight,
     name.length,
-    13,
+    10,
     fighterMaxFont,
-    0.76,
+    0.88,
     0.78,
   );
   const webNoWrapText = Platform.OS === 'web'
-    ? ({ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' } as any)
+    ? ({ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal', overflow: 'hidden', textOverflow: 'ellipsis' } as any)
     : null;
   const vsFont = isDuoCard
     ? clamp(9, vsLineHeight * 0.82, 13)
@@ -937,15 +724,15 @@ const ResponsiveTriadPrepCard = ({
   // restBox has paddingVertical:2 → inner height = restBoxHeight - 4
   const restNameHeight = Math.max(20, restBoxHeight - 4);
   const restFont = clamp(
-    10,
+    9.5,
     getFittedFontSize(
       restNameWidth,
       restNameHeight,
       restName?.length ?? 0,
-      10,
+      9.5,
       30,
-      0.62,
-      0.88,
+      0.84,
+      0.86,
     ),
     30,
   );
@@ -1256,8 +1043,8 @@ export default function App() {
   const [selectedDropoutPlayerIds, setSelectedDropoutPlayerIds] = useState<string[]>([]);
   // Per-player dropout mode chosen in the modal.
   const [selectedDropoutMode, setSelectedDropoutMode] = useState<Record<string, 'FULL' | 'ONE_ROUND'>>({});
-  // Players resting just for the current round; auto-cleared when next round begins.
-  const [oneRoundRestPlayerIds, setOneRoundRestPlayerIds] = useState<string[]>([]);
+  // Players resting for a single target round/slot; resolved per round so mid-WORK selections are never lost.
+  const [, setOneRoundRestSlotsVersion] = useState(0);
 
   const [isClubDBModalVisible, setIsClubDBModalVisible] = useState(false);
   const [selectedClubDBPlayerIds, setSelectedClubDBPlayerIds] = useState<string[]>([]);
@@ -1267,7 +1054,7 @@ export default function App() {
   const [isVipModalVisible, setIsVipModalVisible] = useState(false);
   const [isAboutModalVisible, setIsAboutModalVisible] = useState(false);
   const [isDevMetricsVisible, setIsDevMetricsVisible] = useState(false);
-  const [devMetricsSections, setDevMetricsSections] = useState<{ title: string; lines: string[] }[]>([]);
+  const [devMetricsSections] = useState<{ title: string; lines: string[] }[]>([]);
   const [isDevMode, setIsDevMode] = useState(false);
   const [activeInfoTooltip, setActiveInfoTooltip] = useState<string | null>(null);
 
@@ -1280,8 +1067,13 @@ export default function App() {
   const currentWeightGroupRef = useRef<'A' | 'B'>('A');
   const weightGroupMatchesARef = useRef<Match[]>([]);
   const weightGroupMatchesBRef = useRef<Match[]>([]);
+  const weightGroupRestingARef = useRef<RealPlayer[]>([]);
+  const weightGroupRestingBRef = useRef<RealPlayer[]>([]);
   const noRestPlayersRef = useRef<string[]>([]);
-  const oneRoundRestPlayerIdsRef = useRef<string[]>([]);
+  const oneRoundRestSlotsRef = useRef<Record<string, number>>({});
+  const trainingHistoryRef = useRef<TrainingSession[]>([]);
+  const savedSessionForRunRef = useRef(false);
+  const pendingFullDropoutRegenRef = useRef(false);
   const soundsRef = useRef<{
     bell?: AudioPlayer;
     warning?: AudioPlayer;
@@ -1290,7 +1082,9 @@ export default function App() {
   }>({});
   const audioDuckHoldRef = useRef<AudioPlayer | null>(null);
   const tenSecSoundFiredRef = useRef(false);
+  const phaseDurationSecRef = useRef(0);
   const tenSecTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const devModeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dropoutShouldResumeRef = useRef(false);
   const isStartingTrainingRef = useRef(false);
   const phaseEndTimeRef = useRef<number | null>(null);
@@ -1300,6 +1094,8 @@ export default function App() {
   
   const devModeClickCount = useRef(0);
   const savedTimerValuesRef = useRef({ roundTime: '6', prepTime: '60', restTime: '75', roundsTotal: '5' });
+  const lastFocusedElementRef = useRef<HTMLElement | null>(null);
+  const hadOpenModalRef = useRef(false);
 
   // Outer settings ScrollView ref — used to reset scroll on orientation change
   // (otherwise after portrait → landscape the user may see roster instead of the menu header).
@@ -1328,6 +1124,8 @@ export default function App() {
 
   const startPhaseCountdown = useCallback((seconds: number) => {
     const safeSec = Math.max(1, Math.round(Number.isFinite(seconds) ? seconds : 1));
+    phaseDurationSecRef.current = safeSec;
+    tenSecSoundFiredRef.current = false;
     phaseEndTimeRef.current = Date.now() + safeSec * 1000;
     remainingMsOnPauseRef.current = safeSec * 1000;
     timeLeftRef.current = safeSec;
@@ -1343,8 +1141,8 @@ export default function App() {
   }, [noRestPlayers]);
 
   useEffect(() => {
-    oneRoundRestPlayerIdsRef.current = oneRoundRestPlayerIds;
-  }, [oneRoundRestPlayerIds]);
+    trainingHistoryRef.current = trainingHistory;
+  }, [trainingHistory]);
 
   useEffect(() => {
     sparringOptionsRef.current = sparringOptions;
@@ -1464,20 +1262,75 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.lang = lang === 'PT' ? 'pt-BR' : lang.toLowerCase();
+  }, [lang]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const anyModalOpen =
+      isDropoutModalVisible ||
+      isClubDBModalVisible ||
+      isVipModalVisible ||
+      isAboutModalVisible ||
+      isStatsModalVisible ||
+      isDevMetricsVisible;
+    if (anyModalOpen && !hadOpenModalRef.current) {
+      lastFocusedElementRef.current = document.activeElement as HTMLElement | null;
+      hadOpenModalRef.current = true;
+    } else if (!anyModalOpen && hadOpenModalRef.current) {
+      hadOpenModalRef.current = false;
+      const toFocus = lastFocusedElementRef.current;
+      lastFocusedElementRef.current = null;
+      if (toFocus && typeof toFocus.focus === 'function' && document.contains(toFocus)) {
+        setTimeout(() => {
+          try { toFocus.focus(); } catch {}
+        }, 0);
+      }
+    }
+  }, [
+    isDropoutModalVisible,
+    isClubDBModalVisible,
+    isVipModalVisible,
+    isAboutModalVisible,
+    isStatsModalVisible,
+    isDevMetricsVisible,
+  ]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const styleId = 'bjj-timer-focus-ring';
     if (!document.getElementById(styleId)) {
       const styleEl = document.createElement('style');
       styleEl.id = styleId;
       styleEl.textContent = `
+        html { color-scheme: dark; }
         * { scrollbar-width: thin; scrollbar-color: #31445D #07111F; }
+        [role="button"], [role="switch"], [role="slider"], [role="link"] {
+          cursor: pointer;
+          touch-action: manipulation;
+          transition: filter 120ms ease, transform 120ms ease;
+        }
+        [role="button"]:hover:not([aria-disabled="true"]),
+        [role="switch"]:hover:not([aria-disabled="true"]),
+        [role="link"]:hover {
+          filter: brightness(1.08);
+        }
         [role="button"]:focus-visible,
         [role="switch"]:focus-visible,
+        [role="slider"]:focus-visible,
         [role="adjustable"]:focus-visible,
         [role="link"]:focus-visible,
         input:focus-visible,
-        button:focus-visible {
+        button:focus-visible,
+        a:focus-visible {
           outline: 2px solid #49C6FF !important;
           outline-offset: 2px !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [role="button"], [role="switch"], [role="slider"], [role="link"] {
+            transition: none !important;
+            transform: none !important;
+          }
         }
       `;
       document.head.appendChild(styleEl);
@@ -1534,6 +1387,10 @@ export default function App() {
           if (tenSecTimeoutRef.current) {
             clearTimeout(tenSecTimeoutRef.current);
             tenSecTimeoutRef.current = null;
+          }
+          if (devModeTimeoutRef.current) {
+            clearTimeout(devModeTimeoutRef.current);
+            devModeTimeoutRef.current = null;
           }
           unloadAllSounds();
           if (audioDuckHoldRef.current) {
@@ -1616,7 +1473,12 @@ export default function App() {
       }
 
       if (timeLeft <= 3) playSound('warning');
-      else if (timeLeft === 10 && (phase === 'WORK' || phase === 'PREP') && !tenSecSoundFiredRef.current) {
+      else if (
+        phaseDurationSecRef.current >= 10 &&
+        timeLeft <= 10 &&
+        (phase === 'WORK' || phase === 'PREP') &&
+        !tenSecSoundFiredRef.current
+      ) {
         tenSecSoundFiredRef.current = true;
         playSound('tenSeconds');
       }
@@ -1761,10 +1623,12 @@ export default function App() {
       t('confirmDeleteFromDBTitle', lang),
       `${t('confirmDeleteFromDBMsg', lang)} ${playerId}?`,
       () => {
-        const updatedDB = savedPlayersDB.filter(p => p.id !== playerId);
-        setSavedPlayersDB(updatedDB);
+        setSavedPlayersDB((prev) => {
+          const updatedDB = prev.filter(p => p.id !== playerId);
+          AsyncStorage.setItem(PLAYERS_DB_KEY, JSON.stringify(updatedDB)).catch(() => {});
+          return updatedDB;
+        });
         setSelectedClubDBPlayerIds(prev => prev.filter(id => id !== playerId));
-        AsyncStorage.setItem(PLAYERS_DB_KEY, JSON.stringify(updatedDB)).catch(() => {});
       },
       t('delete', lang),
     );
@@ -1790,26 +1654,38 @@ export default function App() {
     setClubDBSearchText('');
   };
 
-  const saveTrainingSession = async () => {
+  const saveTrainingSession = useCallback(async () => {
+    const uniqueSuffix = Math.random().toString(36).slice(2, 6);
     const session: TrainingSession = {
-      id: Date.now().toString(36),
+      id: `${Date.now().toString(36)}-${uniqueSuffix}`,
       date: new Date().toISOString(),
       mode: trainingMode,
-      rounds: parseInt(roundsTotal) || 0,
+      rounds: clamp(1, parseInt(roundsTotal, 10) || 1, 100),
       roundTimeMin: parseFloat(roundTime) || 0,
       players: roster.map(p => p.id),
       pairs: trainingPairsLog.current,
     };
-    const updated = [session, ...trainingHistory];
+    const updated = [session, ...trainingHistoryRef.current];
+    trainingHistoryRef.current = updated;
     setTrainingHistory(updated);
     trainingPairsLog.current = [];
     try { await AsyncStorage.setItem(TRAINING_HISTORY_KEY, JSON.stringify(updated)); } catch {}
-  };
+  }, [trainingMode, roundsTotal, roundTime, roster]);
 
   const handleDeleteTrainingSession = (sessionId: string) => {
-    const updated = trainingHistory.filter(s => s.id !== sessionId);
-    setTrainingHistory(updated);
-    AsyncStorage.setItem(TRAINING_HISTORY_KEY, JSON.stringify(updated)).catch(() => {});
+    showConfirm(
+      t('confirmDeleteSessionTitle', lang),
+      t('confirmDeleteSessionMsg', lang),
+      () => {
+        setTrainingHistory((prev) => {
+          const updated = prev.filter(s => s.id !== sessionId);
+          trainingHistoryRef.current = updated;
+          AsyncStorage.setItem(TRAINING_HISTORY_KEY, JSON.stringify(updated)).catch(() => {});
+          return updated;
+        });
+      },
+      t('delete', lang),
+    );
   };
 
   const handleRemoveFromRoster = (id: string) => {
@@ -1819,8 +1695,8 @@ export default function App() {
       t('confirmDeleteTitle', lang),
       `${t('confirmDeleteMsg', lang)} ${playerName} ${t('confirmDeleteFromMat', lang)}`,
       () => {
-        setRoster(roster.filter(p => p.id !== id));
-        setNoRestPlayers(noRestPlayers.filter(pid => pid !== id));
+        setRoster(prev => prev.filter(p => p.id !== id));
+        setNoRestPlayers(prev => prev.filter(pid => pid !== id));
         if (editingPlayerId === id) {
           setEditingPlayerId(null);
           setNewName('');
@@ -1899,123 +1775,23 @@ export default function App() {
   const handleDevModeTrigger = () => {
     if (!__DEV__) return;
     devModeClickCount.current += 1;
-    setTimeout(() => { devModeClickCount.current = 0; }, 2000);
+    if (devModeTimeoutRef.current) clearTimeout(devModeTimeoutRef.current);
+    devModeTimeoutRef.current = setTimeout(() => {
+      devModeClickCount.current = 0;
+      devModeTimeoutRef.current = null;
+    }, 2000);
     if (devModeClickCount.current >= 5) {
         devModeClickCount.current = 0;
+        if (devModeTimeoutRef.current) {
+          clearTimeout(devModeTimeoutRef.current);
+          devModeTimeoutRef.current = null;
+        }
         handleSecretDevMode();
     }
   };
 
-  const _handleShowDeviceMetrics = () => {
-    const screenMetrics = Dimensions.get('screen');
-    const windowMetrics = Dimensions.get('window');
-    const smallestSide = Math.min(screenWidth, screenHeight);
-    const largestSide = Math.max(screenWidth, screenHeight);
-    const orientation = screenWidth > screenHeight ? 'LANDSCAPE' : 'PORTRAIT';
-    const density = getResponsiveDensity(screenWidth, screenHeight);
-    const layoutMode = shouldSplitSettingsLayout ? 'podzielony (2 kolumny)' : 'ułożony pionowo';
-    const pxRatio = PixelRatio.get();
-    const fontScale = PixelRatio.getFontScale();
-    const physicalW = Math.round(screenWidth * pxRatio);
-    const physicalH = Math.round(screenHeight * pxRatio);
-    const screenPhysicalW = Math.round(screenMetrics.width * pxRatio);
-    const screenPhysicalH = Math.round(screenMetrics.height * pxRatio);
-    const aspectRatio = (largestSide / smallestSide).toFixed(2);
-
-    const topM = getTopBarMetrics(screenWidth, screenHeight);
-    const bottomM = getBottomBarMetrics(screenWidth, screenHeight);
-
-    const forceNoScroll = screenWidth >= 1100;
-    const splitThreshold = screenWidth >= 920;
-    const estRightCol = screenWidth - 10 * 2 - (screenWidth >= 1000 && screenHeight <= 900 ? 12 : 15) - clamp(360, screenWidth * 0.32, 440);
-    const rightColOk = estRightCol >= 700;
-
-    const webUA = Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const webDPR = Platform.OS === 'web' && typeof window !== 'undefined' ? (window.devicePixelRatio ?? '?') : '';
-    const webInnerSize = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.innerWidth} x ${window.innerHeight}`
-      : '';
-    const webOuterSize = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.outerWidth} x ${window.outerHeight}`
-      : '';
-
-    const sections: { title: string; lines: string[] }[] = [
-      {
-        title: 'EKRAN',
-        lines: [
-          `Hook: ${Math.round(screenWidth)}×${Math.round(screenHeight)}`,
-          `Window: ${Math.round(windowMetrics.width)}×${Math.round(windowMetrics.height)}`,
-          `Screen: ${Math.round(screenMetrics.width)}×${Math.round(screenMetrics.height)}`,
-          `PX okna: ${physicalW}×${physicalH}`,
-          `PX ekranu: ${screenPhysicalW}×${screenPhysicalH}`,
-          `${orientation}  ${aspectRatio}:1`,
-          `min=${Math.round(smallestSide)} max=${Math.round(largestSide)}`,
-          `pxRatio: ${pxRatio.toFixed(2)}`,
-          `fontScale: ${fontScale.toFixed(2)}`,
-          `${Platform.OS} v${Platform.Version ?? '?'}`,
-        ],
-      },
-      {
-        title: 'RESPONSYWNOŚĆ',
-        lines: [
-          `DENSITY: ${density.toUpperCase()}`,
-          `large ≥1500×850: ${screenWidth >= 1500 ? '✓' : '✗'}w ${screenHeight >= 850 ? '✓' : '✗'}h`,
-          `medium ≥1150×720: ${screenWidth >= 1150 ? '✓' : '✗'}w ${screenHeight >= 720 ? '✓' : '✗'}h`,
-          `NO-SCROLL ≥1100: ${forceNoScroll ? 'TAK' : 'NIE'}`,
-          `PHONE <760: ${screenWidth < 760 ? 'TAK' : 'NIE'}`,
-          `WIDE ≥1180: ${screenWidth >= 1180 ? 'TAK' : 'NIE'}`,
-          `SPLIT ≥920&r≥700: ${shouldSplitSettingsLayout ? 'TAK' : 'NIE'}`,
-          `  w≥920:${splitThreshold ? '✓' : '✗'} r≥700:${rightColOk ? '✓' : `✗(${Math.round(estRightCol)})`}`,
-        ],
-      },
-      {
-        title: 'UKŁAD SETTINGS',
-        lines: [
-          `${layoutMode}`,
-          `PANEL: ${Math.round(settingsPanelWidth)} dp`,
-          `LEWA: ${Math.round(tabletLeftColumnWidth)} dp`,
-          `PRAWA: ${Math.round(rosterAvailableWidth)} dp`,
-          `ROSTER KOL: ${rosterGridColumns}`,
-          `COMPACT: ${isCompactSettingsUI ? 'TAK' : 'NIE'}`,
-          `  h≤900:${isTabletCompactSettings ? '✓' : '✗'} p≤440:${settingsPanelWidth <= 440 ? '✓' : '✗'} f>1.2:${fontScale > 1.2 ? '✓' : '✗'}`,
-          `STACK ROWS: ${stackSettingsActionRows ? 'TAK' : 'NIE'}`,
-          `STACK TIME: ${stackTimeCards ? 'TAK' : 'NIE'}`,
-        ],
-      },
-      {
-        title: 'BARS + GRID',
-        lines: [
-          `TOP H: ${topM.estimatedHeight}`,
-          `  pV=${topM.paddingVertical} rnd=${Math.round(topM.roundFont)} phs=${Math.round(topM.phaseFont)} tmr=${Math.round(topM.timerFont)}`,
-          `BTM H: ${bottomM.estimatedHeight}`,
-          `  pV=${bottomM.buttonPaddingVertical} btn=${bottomM.buttonFont} wrap=${bottomM.wrap ? 'T' : 'F'}`,
-          `COMPACT ≥900: ${screenWidth >= 900 ? 'T' : 'F'}`,
-          `EKRAN: ${currentScreen}`,
-          `PAIRS: ${Math.round(pairsMainLayout.width)}×${Math.round(pairsMainLayout.height)}`,
-          `ZADAN: ${Math.round(zadaniowkiMainLayout.width)}×${Math.round(zadaniowkiMainLayout.height)}`,
-        ],
-      },
-    ];
-
-    if (Platform.OS === 'web') {
-      sections.push({
-        title: 'WEB',
-        lines: [
-          `DPR: ${webDPR}`,
-          `INNER: ${webInnerSize}`,
-          `OUTER: ${webOuterSize}`,
-          `UA: ${webUA}`,
-        ],
-      });
-    }
-
-    setDevMetricsSections(sections);
-    setIsDevMetricsVisible(true);
-  };
-
   const toggleNoRest = (playerId: string) => {
-    if (noRestPlayers.includes(playerId)) setNoRestPlayers(noRestPlayers.filter(id => id !== playerId));
-    else setNoRestPlayers([...noRestPlayers, playerId]);
+    setNoRestPlayers(prev => (prev.includes(playerId) ? prev.filter(id => id !== playerId) : [...prev, playerId]));
   };
 
   const simulateAllRounds = () => {
@@ -2072,9 +1848,9 @@ export default function App() {
     if (roster.length < 2) return showInfo(t('errMinPlayers', lang));
     
     const rt = parseFloat(roundTime);
-    const rds = Math.min(100, parseInt(roundsTotal, 10));
-    if (!Number.isFinite(rt) || rt <= 0 || rt > 120) return showInfo(t('errRoundTime', lang));
-    if (!Number.isFinite(rds) || rds <= 0) return showInfo(t('errRoundsTotal', lang));
+    const rds = parseInt(roundsTotal, 10);
+    if (!Number.isFinite(rt) || rt < 0.1 || rt > 120) return showInfo(t('errRoundTime', lang));
+    if (!Number.isFinite(rds) || rds <= 0 || rds > 100) return showInfo(t('errRoundsTotal', lang));
     
     const isWeightDivision = trainingMode === 'SPARING' && sparringOptions.weightDivisionEnabled;
 
@@ -2095,8 +1871,10 @@ export default function App() {
       await initAudio();
 
       trainingPairsLog.current = [];
-      oneRoundRestPlayerIdsRef.current = [];
-      setOneRoundRestPlayerIds([]);
+      savedSessionForRunRef.current = false;
+      pendingFullDropoutRegenRef.current = false;
+      oneRoundRestSlotsRef.current = {};
+      setOneRoundRestSlotsVersion(v => v + 1);
       tenSecSoundFiredRef.current = false;
 
       const freshRoster = roster.map(p => ({...p, restDebt: 0, lastRestRound: 0, consecutiveMatches: 0, helpedKidCount: 0, mismatchDebt: 0}));
@@ -2145,6 +1923,8 @@ export default function App() {
           setWeightGroupRestingB(resultB.resting);
           weightGroupMatchesARef.current = resultA.matches;
           weightGroupMatchesBRef.current = resultB.matches;
+          weightGroupRestingARef.current = resultA.resting;
+          weightGroupRestingBRef.current = resultB.resting;
 
           setCurrentWeightGroup('A');
           currentWeightGroupRef.current = 'A';
@@ -2191,6 +1971,8 @@ export default function App() {
     phaseEndTimeRef.current = null;
     remainingMsOnPauseRef.current = null;
     trainingPairsLog.current = [];
+    pendingFullDropoutRegenRef.current = false;
+    oneRoundRestSlotsRef.current = {};
     if (tenSecTimeoutRef.current) {
       clearTimeout(tenSecTimeoutRef.current);
       tenSecTimeoutRef.current = null;
@@ -2217,6 +1999,22 @@ export default function App() {
     }
   };
 
+  const applyOneRoundRestForSlot = (pool: RealPlayer[], slot: number) => {
+    const { excludedIds, remainingSlots } = resolveOneRoundRestForSlot(oneRoundRestSlotsRef.current, slot);
+    oneRoundRestSlotsRef.current = remainingSlots;
+    const effectivePool = pool.filter(p => !excludedIds.has(p.id));
+    const benched = pool.filter(p => excludedIds.has(p.id));
+    const mergeResting = (resting: RealPlayer[]) => {
+      const seen = new Set(resting.map(r => r.id));
+      const merged = [...resting];
+      for (const p of benched) {
+        if (!seen.has(p.id)) merged.push(p);
+      }
+      return merged;
+    };
+    return { effectivePool, benched, mergeResting };
+  };
+
   const handleRemovePlayersFromTraining = (playerIds: string[]) => {
     if (playerIds.length === 0) return;
 
@@ -2225,13 +2023,19 @@ export default function App() {
     setActivePlayers(updatedPlayers);
     activePlayersRef.current = updatedPlayers;
 
-    // Permanently removed players should also leave the one-round rest list.
-    if (oneRoundRestPlayerIdsRef.current.length > 0) {
-      const cleaned = oneRoundRestPlayerIdsRef.current.filter(id => !removedPlayerIds.has(id));
-      oneRoundRestPlayerIdsRef.current = cleaned;
-      setOneRoundRestPlayerIds(cleaned);
+    // Permanently removed players should also leave the one-round rest schedule.
+    if (Object.keys(oneRoundRestSlotsRef.current).length > 0) {
+      const cleaned: Record<string, number> = {};
+      for (const [id, slot] of Object.entries(oneRoundRestSlotsRef.current)) {
+        if (!removedPlayerIds.has(id)) cleaned[id] = slot;
+      }
+      oneRoundRestSlotsRef.current = cleaned;
+      setOneRoundRestSlotsVersion(v => v + 1);
     }
 
+    if (phase === 'WORK') {
+      pendingFullDropoutRegenRef.current = true;
+    }
     regenerateCurrentRoundForRoster(updatedPlayers);
 
     const shouldResume = dropoutShouldResumeRef.current;
@@ -2244,86 +2048,109 @@ export default function App() {
     }
   };
 
-  // Regenerates the CURRENT round's matches/groups using the given roster as the
-  // pool of available players. Players excluded from `roster` (either permanently
-  // removed or sitting out one round) appear in `currentResting` so the topbar's
-  // "ODPOCZYWA: …" inline summary stays correct.
-  const regenerateCurrentRoundForRoster = (roster: RealPlayer[]) => {
-    const oneRoundIds = new Set(oneRoundRestPlayerIdsRef.current);
-    const effectiveRoster = roster.filter(p => !oneRoundIds.has(p.id));
-    const benchedFromOneRound = activePlayersRef.current.filter(p => oneRoundIds.has(p.id));
-    const mergeResting = (resting: RealPlayer[]) => {
-      const seen = new Set(resting.map(r => r.id));
-      const merged = [...resting];
-      for (const p of benchedFromOneRound) {
-        if (!seen.has(p.id)) merged.push(p);
-      }
-      return merged;
-    };
+  // Regenerates the visible upcoming/current round's matches/groups using the given roster
+  // and any players scheduled to rest for that target round/slot.
+  const regenerateCurrentRoundForRoster = (rosterPool: RealPlayer[]) => {
+    const totalRds = clamp(1, parseInt(roundsTotal, 10) || 1, 100);
 
     if (trainingMode === 'ZADANIOWKI') {
+        if (phase === 'WORK') return;
+        const targetRound = currentStep === 1 ? currentRound : currentRound + 1;
+        const { effectivePool, mergeResting } = applyOneRoundRestForSlot(rosterPool, targetRound);
         if (zadaniowkiType === 'TRÓJKI') {
-            const { groups, resting } = buildTriadZadaniowkiGroupsWithResting(effectiveRoster);
+            const { groups, resting } = buildTriadZadaniowkiGroupsWithResting(effectivePool);
             updateZadaniowkiGroups(groups);
             updateCurrentResting(mergeResting(resting));
         } else {
-            const { matches, resting } = generateRound(effectiveRoster, historyRef.current, currentRound, noRestPlayersRef.current, sparringOptionsRef.current, parseInt(roundsTotal));
+            const { matches, resting } = generateRound(effectivePool, historyRef.current, targetRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
             setCurrentMatches(matches);
             currentMatchesRef.current = matches;
             updateCurrentResting(mergeResting(resting));
         }
     } else if (trainingMode === 'DRILLE') {
-        const { matches, resting } = generateRound(effectiveRoster, historyRef.current, currentRound, noRestPlayersRef.current, sparringOptionsRef.current, parseInt(roundsTotal));
+        if (phase === 'WORK') return;
+        const targetRound = phase === 'PREP' ? currentRound : currentRound + 1;
+        const { effectivePool, mergeResting } = applyOneRoundRestForSlot(rosterPool, targetRound);
+        const { matches, resting } = generateRound(effectivePool, historyRef.current, targetRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
         setCurrentMatches(matches);
         currentMatchesRef.current = matches;
         updateCurrentResting(mergeResting(resting));
     } else if (sparringOptionsRef.current.weightDivisionEnabled) {
         const threshold = sparringOptionsRef.current.weightDivisionThreshold;
-        const groupAPlayers = effectiveRoster.filter(p => p.weight <= threshold);
-        const groupBPlayers = effectiveRoster.filter(p => p.weight > threshold);
-        const rds = parseInt(roundsTotal);
-
-        const resultA = groupAPlayers.length >= 2
-          ? generateRound(groupAPlayers, historyRef.current, currentRound, noRestPlayersRef.current, sparringOptionsRef.current, rds)
-          : { matches: [] as Match[], resting: groupAPlayers };
-        const resultB = groupBPlayers.length >= 2
-          ? generateRound(groupBPlayers, historyRef.current, currentRound, noRestPlayersRef.current, sparringOptionsRef.current, rds)
-          : { matches: [] as Match[], resting: groupBPlayers };
-
-        setWeightGroupMatchesA(resultA.matches);
-        setWeightGroupMatchesB(resultB.matches);
-        setWeightGroupRestingA(resultA.resting);
-        setWeightGroupRestingB(resultB.resting);
-        weightGroupMatchesARef.current = resultA.matches;
-        weightGroupMatchesBRef.current = resultB.matches;
-
         const curGroup = currentWeightGroupRef.current;
-        const curResult = curGroup === 'A' ? resultA : resultB;
-        setCurrentMatches(curResult.matches);
-        currentMatchesRef.current = curResult.matches;
-        updateCurrentResting(mergeResting(curResult.resting));
+        const groupAPlayers = rosterPool.filter(p => p.weight <= threshold);
+        const groupBPlayers = rosterPool.filter(p => p.weight > threshold);
+
+        const slotA = getWeightDivisionSlot(
+          curGroup === 'A' && phase === 'PREP' ? currentRound : currentRound + 1,
+          'A',
+        );
+        const slotB = getWeightDivisionSlot(
+          curGroup === 'B' && phase === 'WORK' ? currentRound + 1 : currentRound,
+          'B',
+        );
+
+        const buildGroup = (groupPool: RealPlayer[], slot: number, roundForGen: number) => {
+          const { effectivePool, mergeResting } = applyOneRoundRestForSlot(groupPool, slot);
+          const res = effectivePool.length >= 2
+            ? generateRound(effectivePool, historyRef.current, roundForGen, noRestPlayersRef.current, sparringOptionsRef.current, totalRds)
+            : { matches: [] as Match[], resting: effectivePool };
+          return { matches: res.matches, resting: mergeResting(res.resting) };
+        };
+
+        // Never overwrite the matches of a group that is currently mid-WORK.
+        if (!(phase === 'WORK' && curGroup === 'A')) {
+          const roundA = curGroup === 'A' && phase === 'PREP' ? currentRound : currentRound + 1;
+          const resultA = buildGroup(groupAPlayers, slotA, roundA);
+          setWeightGroupMatchesA(resultA.matches);
+          setWeightGroupRestingA(resultA.resting);
+          weightGroupMatchesARef.current = resultA.matches;
+          weightGroupRestingARef.current = resultA.resting;
+        }
+        if (!(phase === 'WORK' && curGroup === 'B')) {
+          const roundB = curGroup === 'B' && phase === 'WORK' ? currentRound + 1 : currentRound;
+          const resultB = buildGroup(groupBPlayers, slotB, roundB);
+          setWeightGroupMatchesB(resultB.matches);
+          setWeightGroupRestingB(resultB.resting);
+          weightGroupMatchesBRef.current = resultB.matches;
+          weightGroupRestingBRef.current = resultB.resting;
+        }
+
+        const activeMatches = curGroup === 'A' ? weightGroupMatchesARef.current : weightGroupMatchesBRef.current;
+        const activeResting = curGroup === 'A' ? weightGroupRestingARef.current : weightGroupRestingBRef.current;
+        setCurrentMatches(activeMatches);
+        currentMatchesRef.current = activeMatches;
+        updateCurrentResting(activeResting);
     } else {
+        if (phase === 'WORK') return;
         const targetRoundNum = phase === 'PREP' ? currentRound : currentRound + 1;
-        const { matches, resting } = generateRound(effectiveRoster, historyRef.current, targetRoundNum, noRestPlayersRef.current, sparringOptionsRef.current, parseInt(roundsTotal));
+        const { effectivePool, mergeResting } = applyOneRoundRestForSlot(rosterPool, targetRoundNum);
+        const { matches, resting } = generateRound(effectivePool, historyRef.current, targetRoundNum, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
         setCurrentMatches(matches);
         currentMatchesRef.current = matches;
         updateCurrentResting(mergeResting(resting));
     }
   };
 
-  // Cleared at every "generate next round" site so 1-round resters re-enter the rotation.
-  const consumeOneRoundRest = () => {
-    if (oneRoundRestPlayerIdsRef.current.length > 0) {
-      oneRoundRestPlayerIdsRef.current = [];
-      setOneRoundRestPlayerIds([]);
-    }
-  };
-
   const handleRestPlayersForOneRound = (playerIds: string[]) => {
     if (playerIds.length === 0) return;
-    const merged = Array.from(new Set([...oneRoundRestPlayerIdsRef.current, ...playerIds]));
-    oneRoundRestPlayerIdsRef.current = merged;
-    setOneRoundRestPlayerIds(merged);
+    const nextSlots = { ...oneRoundRestSlotsRef.current };
+    const isWd = trainingMode === 'SPARING' && sparringOptionsRef.current.weightDivisionEnabled;
+    for (const id of playerIds) {
+      const player = activePlayersRef.current.find(p => p.id === id);
+      nextSlots[id] = computeOneRoundRestSlot({
+        phase,
+        currentRound,
+        currentStep,
+        trainingMode,
+        weightDivisionEnabled: isWd,
+        currentWeightGroup: currentWeightGroupRef.current,
+        weightDivisionThreshold: sparringOptionsRef.current.weightDivisionThreshold,
+        playerWeight: player?.weight ?? 80,
+      });
+    }
+    oneRoundRestSlotsRef.current = nextSlots;
+    setOneRoundRestSlotsVersion(v => v + 1);
     regenerateCurrentRoundForRoster(activePlayersRef.current);
   };
 
@@ -2348,10 +2175,24 @@ export default function App() {
     }
 
     if (oneRoundIds.length > 0) {
-      // Stage one-round rest BEFORE permanent removal so regeneration sees both.
-      const merged = Array.from(new Set([...oneRoundRestPlayerIdsRef.current, ...oneRoundIds]));
-      oneRoundRestPlayerIdsRef.current = merged;
-      setOneRoundRestPlayerIds(merged);
+      // Stage one-round rest slots BEFORE permanent removal so regeneration sees both.
+      const nextSlots = { ...oneRoundRestSlotsRef.current };
+      const isWd = trainingMode === 'SPARING' && sparringOptionsRef.current.weightDivisionEnabled;
+      for (const id of oneRoundIds) {
+        const player = activePlayersRef.current.find(p => p.id === id);
+        nextSlots[id] = computeOneRoundRestSlot({
+          phase,
+          currentRound,
+          currentStep,
+          trainingMode,
+          weightDivisionEnabled: isWd,
+          currentWeightGroup: currentWeightGroupRef.current,
+          weightDivisionThreshold: sparringOptionsRef.current.weightDivisionThreshold,
+          playerWeight: player?.weight ?? 80,
+        });
+      }
+      oneRoundRestSlotsRef.current = nextSlots;
+      setOneRoundRestSlotsVersion(v => v + 1);
     }
 
     handleRemovePlayersFromTraining(fullIds);
@@ -2366,7 +2207,7 @@ export default function App() {
     const workSeconds = Math.max(1, Math.round(parseFloat(roundTime) * 60));
     const restSeconds = Math.max(1, Math.floor(parseFloat(restTime)));
     const prepSeconds = Math.max(1, Math.floor(parseFloat(prepTime)));
-    const totalRds = Math.max(1, parseInt(roundsTotal, 10) || 1);
+    const totalRds = clamp(1, parseInt(roundsTotal, 10) || 1, 100);
 
     const finishTraining = () => {
       timeLeftRef.current = 0;
@@ -2386,15 +2227,17 @@ export default function App() {
                     setCurrentStep(prev => prev + 1);
                 } else { 
                     if (currentRound < totalRds) {
-                        const hadOneRoundRest = oneRoundRestPlayerIdsRef.current.length > 0;
-                        consumeOneRoundRest();
-                        if (hadOneRoundRest) {
-                          const { groups, resting } = buildTriadZadaniowkiGroupsWithResting(activePlayersRef.current);
+                        const nextRound = currentRound + 1;
+                        const needsRegen = Object.keys(oneRoundRestSlotsRef.current).length > 0 || pendingFullDropoutRegenRef.current;
+                        const { effectivePool, mergeResting } = applyOneRoundRestForSlot(activePlayersRef.current, nextRound);
+                        if (needsRegen) {
+                          pendingFullDropoutRegenRef.current = false;
+                          const { groups, resting } = buildTriadZadaniowkiGroupsWithResting(effectivePool);
                           updateZadaniowkiGroups(groups);
-                          updateCurrentResting(resting);
+                          updateCurrentResting(mergeResting(resting));
                         }
                         playSound('end'); setPhase('PREP'); startPhaseCountdown(restSeconds); 
-                        setCurrentRound(prev => prev + 1);
+                        setCurrentRound(nextRound);
                         setCurrentStep(1);
                     } else {
                         finishTraining();
@@ -2415,13 +2258,14 @@ export default function App() {
                     setCurrentStep(2);
                 } else { 
                     if (currentRound < totalRds) {
+                        const nextRound = currentRound + 1;
                         playSound('end'); setPhase('PREP'); 
                         startPhaseCountdown(prepSeconds); 
-                        setCurrentRound(prev => prev + 1);
+                        setCurrentRound(nextRound);
                         setCurrentStep(1);
-                        consumeOneRoundRest();
-                        const { matches, resting } = generateRound(activePlayersRef.current, historyRef.current, currentRound + 1, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
-                        setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(resting);
+                        const { effectivePool, mergeResting } = applyOneRoundRestForSlot(activePlayersRef.current, nextRound);
+                        const { matches, resting } = generateRound(effectivePool, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
+                        setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(mergeResting(resting));
                     } else {
                         finishTraining();
                     }
@@ -2429,7 +2273,7 @@ export default function App() {
             }
         }
     } else if (trainingMode === 'DRILLE') {
-        // Drille: PREP → WORK → REST → WORK → REST → ... (pairs stay fixed unless 1-round rester returns, roles A↔B swap)
+        // Drille: PREP → WORK → REST → WORK → REST → ... (pairs stay fixed unless 1-round rest changes, roles A↔B swap)
         if (phase === 'PREP') {
             playSound('start'); setPhase('WORK'); startPhaseCountdown(workSeconds);
         } else if (phase === 'WORK') {
@@ -2440,10 +2284,12 @@ export default function App() {
             }
         } else if (phase === 'REST') {
             const nextRound = currentRound + 1;
-            if (oneRoundRestPlayerIdsRef.current.length > 0) {
-                consumeOneRoundRest();
-                const { matches, resting } = generateRound(activePlayersRef.current, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
-                setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(resting);
+            const needsRegen = Object.keys(oneRoundRestSlotsRef.current).length > 0 || pendingFullDropoutRegenRef.current;
+            if (needsRegen) {
+                pendingFullDropoutRegenRef.current = false;
+                const { effectivePool, mergeResting } = applyOneRoundRestForSlot(activePlayersRef.current, nextRound);
+                const { matches, resting } = generateRound(effectivePool, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
+                setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(mergeResting(resting));
             }
             playSound('start'); setPhase('WORK');
             setCurrentRound(nextRound);
@@ -2466,7 +2312,7 @@ export default function App() {
         } else if (phase === 'WORK') {
           const curGroup = currentWeightGroupRef.current;
           const curMatches = curGroup === 'A' ? weightGroupMatchesARef.current : weightGroupMatchesBRef.current;
-          const curResting = curGroup === 'A' ? weightGroupRestingA : weightGroupRestingB;
+          const curResting = curGroup === 'A' ? weightGroupRestingARef.current : weightGroupRestingBRef.current;
           const updated = applyRoundResult(curMatches, curResting, currentRound, historyRef.current, activePlayersRef.current);
           activePlayersRef.current = updated;
           setActivePlayers(updated);
@@ -2484,11 +2330,12 @@ export default function App() {
               const nextGroup = 'B';
               setCurrentWeightGroup(nextGroup);
               currentWeightGroupRef.current = nextGroup;
-              setCurrentMatches(weightGroupMatchesBRef.current);
-              currentMatchesRef.current = weightGroupMatchesBRef.current;
-              updateCurrentResting(weightGroupRestingB);
+              const nextMatches = weightGroupMatchesBRef.current;
+              const nextResting = weightGroupRestingBRef.current;
+              setCurrentMatches(nextMatches);
+              currentMatchesRef.current = nextMatches;
+              updateCurrentResting(nextResting);
             } else {
-              consumeOneRoundRest();
               const nextRound = currentRound + 1;
               setCurrentRound(nextRound);
               const nextGroup = 'A';
@@ -2499,23 +2346,33 @@ export default function App() {
               const groupAPlayers = allPlayers.filter(p => p.weight <= threshold);
               const groupBPlayers = allPlayers.filter(p => p.weight > threshold);
 
-              const resultA = groupAPlayers.length >= 2
-                ? generateRound(groupAPlayers, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds)
-                : { matches: [] as Match[], resting: groupAPlayers };
-              const resultB = groupBPlayers.length >= 2
-                ? generateRound(groupBPlayers, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds)
-                : { matches: [] as Match[], resting: groupBPlayers };
+              const slotA = getWeightDivisionSlot(nextRound, 'A');
+              const slotB = getWeightDivisionSlot(nextRound, 'B');
+              const { effectivePool: effA, mergeResting: mergeA } = applyOneRoundRestForSlot(groupAPlayers, slotA);
+              const { effectivePool: effB, mergeResting: mergeB } = applyOneRoundRestForSlot(groupBPlayers, slotB);
 
-              setWeightGroupMatchesA(resultA.matches);
-              setWeightGroupMatchesB(resultB.matches);
-              setWeightGroupRestingA(resultA.resting);
-              setWeightGroupRestingB(resultB.resting);
-              weightGroupMatchesARef.current = resultA.matches;
-              weightGroupMatchesBRef.current = resultB.matches;
+              const rawA = effA.length >= 2
+                ? generateRound(effA, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds)
+                : { matches: [] as Match[], resting: effA };
+              const rawB = effB.length >= 2
+                ? generateRound(effB, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds)
+                : { matches: [] as Match[], resting: effB };
 
-              setCurrentMatches(resultA.matches);
-              currentMatchesRef.current = resultA.matches;
-              updateCurrentResting(resultA.resting);
+              const restingA = mergeA(rawA.resting);
+              const restingB = mergeB(rawB.resting);
+
+              setWeightGroupMatchesA(rawA.matches);
+              setWeightGroupMatchesB(rawB.matches);
+              setWeightGroupRestingA(restingA);
+              setWeightGroupRestingB(restingB);
+              weightGroupMatchesARef.current = rawA.matches;
+              weightGroupMatchesBRef.current = rawB.matches;
+              weightGroupRestingARef.current = restingA;
+              weightGroupRestingBRef.current = restingB;
+
+              setCurrentMatches(rawA.matches);
+              currentMatchesRef.current = rawA.matches;
+              updateCurrentResting(restingA);
             }
           }
         }
@@ -2527,10 +2384,11 @@ export default function App() {
           setActivePlayers(updated);
         } else if (phase === 'WORK') {
           if (currentRound < totalRds) {
+            const nextRound = currentRound + 1;
             playSound('end'); setPhase('REST'); startPhaseCountdown(restSeconds); 
-            consumeOneRoundRest();
-            const { matches, resting } = generateRound(activePlayersRef.current, historyRef.current, currentRound + 1, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
-            setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(resting);
+            const { effectivePool, mergeResting } = applyOneRoundRestForSlot(activePlayersRef.current, nextRound);
+            const { matches, resting } = generateRound(effectivePool, historyRef.current, nextRound, noRestPlayersRef.current, sparringOptionsRef.current, totalRds);
+            setCurrentMatches(matches); currentMatchesRef.current = matches; updateCurrentResting(mergeResting(resting));
           } else {
             finishTraining();
           }
@@ -2648,24 +2506,19 @@ export default function App() {
     currentScreen,
   ]);
 
-  // Save training session when training finishes
-  // TODO: deps intentionally limited to currentScreen -- saveTrainingSession is stable and roster.length is read inside the guard
+  // Save completed training session once per run
   useEffect(() => {
-    if (currentScreen === 'finished' && roster.length >= 2) {
+    if (currentScreen === 'finished' && !savedSessionForRunRef.current && roster.length >= 2) {
+      savedSessionForRunRef.current = true;
       saveTrainingSession();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentScreen]);
+  }, [currentScreen, roster.length, saveTrainingSession]);
 
   const getRoleColor = (char: string) => {
       if (char === '[A]') return COLORS.accentMain;
       if (char === '[B]') return COLORS.accentCool;
-      if (char === '[C]') return COLORS.accentAlert;
+      if (char === '[C]') return COLORS.accentAlertText;
       return COLORS.textPrimary;
-  };
-
-  const getGearColor = (gear: string) => {
-      return gear === 'GI' ? COLORS.accentCool : COLORS.textPrimary;
   };
 
   const getGearCardTheme = (gear: RealPlayer['gear']) => {
@@ -2726,7 +2579,7 @@ export default function App() {
   const rosterCardBasis =
     rosterGridColumns === 3 ? '31.9%' : rosterGridColumns === 2 ? '48.9%' : '100%';
   const sortedRoster = useMemo(
-    () => [...roster].sort((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
+    () => roster.toSorted((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
     [roster],
   );
   const hasAnyRosterFilter = rosterFilterType !== null || rosterFilterGear !== null || rosterFilterSkill !== null;
@@ -2757,7 +2610,9 @@ export default function App() {
       activeOpacity={0.85}
       onPress={() => setNewIsGuest(prev => !prev)}
       accessibilityRole="switch"
+      accessibilityLabel={t('guest', lang)}
       accessibilityState={{ checked: newIsGuest }}
+      {...(Platform.OS === 'web' ? ({ 'aria-checked': newIsGuest } as any) : {})}
       style={[
         styles.toggleBtn,
         isCompactSettingsUI && styles.toggleBtnCompact,
@@ -2823,12 +2678,21 @@ export default function App() {
     trainingMode === 'SPARING' ? t('modeSparring', lang)
     : trainingMode === 'ZADANIOWKI' ? t('modeZadaniowki', lang)
     : t('modeDrille', lang);
+  const watermarkFontSize = Math.min(
+    topBarMetrics.estimatedHeight * 0.55,
+    Math.max(18, Math.floor(((screenWidth - 56) / Math.max(8, topBarWatermarkLabel.length)) * 1.1)),
+  );
   const topBarWatermark = (
-    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', overflow: 'hidden', zIndex: 0 } as any}>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      {...(Platform.OS === 'web' ? ({ 'aria-hidden': true } as any) : {})}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none', overflow: 'hidden', zIndex: 0 } as any}
+    >
       <Text style={{
-        fontSize: topBarMetrics.estimatedHeight * 0.55,
+        fontSize: watermarkFontSize,
         fontWeight: '900', color: COLORS.textPrimary, opacity: 0.04,
-        letterSpacing: 6,
+        letterSpacing: screenWidth < 480 ? 3 : 6,
         textAlign: 'center',
         maxWidth: '96%',
       }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
@@ -2837,8 +2701,31 @@ export default function App() {
     </View>
   );
   const sortedDropoutPlayers = useMemo(
-    () => [...activePlayers].sort((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
+    () => activePlayers.toSorted((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
     [activePlayers],
+  );
+  const sortedCurrentMatches = useMemo(
+    () => currentMatches.toSorted((a, b) => getPairSortKey(a) - getPairSortKey(b)),
+    [currentMatches],
+  );
+  const currentMatchLegendItems = useMemo(
+    () => getPairLegendItems(sortedCurrentMatches),
+    [sortedCurrentMatches],
+  );
+  const sortedUnifiedTriadGroups = useMemo(
+    () =>
+      zadaniowkiGroups.toSorted((a, b) => {
+        const colA = getGroupCardColors(a).primary;
+        const colB = getGroupCardColors(b).primary;
+        const idxA = PAIR_CATEGORY_ORDER.findIndex(c => PAIR_CATEGORY_COLORS[c] === colA);
+        const idxB = PAIR_CATEGORY_ORDER.findIndex(c => PAIR_CATEGORY_COLORS[c] === colB);
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      }),
+    [zadaniowkiGroups],
+  );
+  const triadGroupLegendItems = useMemo(
+    () => getGroupLegendItems(sortedUnifiedTriadGroups),
+    [sortedUnifiedTriadGroups],
   );
   const selectedDropoutCount = selectedDropoutPlayerIds.length;
 
@@ -2914,7 +2801,7 @@ export default function App() {
           <View style={{ flex: 1 }}>
             <View style={[styles.controlPanelHeader, isCompactSettingsUI && styles.controlPanelHeaderCompact]}>
               <Text style={styles.controlPanelEyebrow}>{t('sectionSquad', lang)}</Text>
-              <Text style={[styles.controlPanelTitle, isCompactSettingsUI && styles.controlPanelTitleCompact]}>{t('sectionSquadTitle', lang)}</Text>
+              <Text {...WEB_H1_PROPS} style={[styles.controlPanelTitle, isCompactSettingsUI && styles.controlPanelTitleCompact]}>{t('sectionSquadTitle', lang)}</Text>
               <Text style={[styles.controlPanelSubtitle, isCompactSettingsUI && styles.controlPanelSubtitleCompact]}>
                 {isCompactSettingsUI
                   ? t('sectionSquadSubtitleCompact', lang)
@@ -2978,8 +2865,8 @@ export default function App() {
               </View>
             </View>
           </View>
-          <TouchableOpacity activeOpacity={1.0} style={{ width: isCompactSettingsUI ? 100 : 140, justifyContent: 'center' }} onPress={handleDevModeTrigger}>
-            <Image source={APP_LOGOS[lang]} style={{ width: '100%', height: undefined, aspectRatio: 1, maxHeight: isCompactSettingsUI ? 110 : 140, borderRadius: 16 }} resizeMode="contain" />
+          <TouchableOpacity activeOpacity={1.0} accessible={false} style={{ width: Math.round((isCompactSettingsUI ? 108 : 136) * LOGO_ASPECT_RATIOS[lang]), justifyContent: 'center', alignItems: 'center' }} onPress={handleDevModeTrigger}>
+            <Image {...WEB_LOGO_PRIORITY_PROPS} accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round((isCompactSettingsUI ? 108 : 136) * LOGO_ASPECT_RATIOS[lang]), height: isCompactSettingsUI ? 108 : 136, borderRadius: 16 }} resizeMode="contain" />
           </TouchableOpacity>
         </View>
 
@@ -2990,6 +2877,8 @@ export default function App() {
                 <Text style={styles.fieldLabelBadge}>{t('pseudonym', lang)}</Text>
                 <View>
                   <TextInput 
+                      accessibilityLabel={t('pseudonym', lang)}
+                      {...(Platform.OS === 'web' ? ({ 'aria-label': t('pseudonym', lang) } as any) : {})}
                       style={[styles.inputText, styles.inputTextCompact]} 
                       value={newName} 
                       onChangeText={handleNameChange} 
@@ -3018,7 +2907,7 @@ export default function App() {
               
               <View style={[styles.fieldBlock, styles.fieldBlockCompact, styles.compactFieldSecondary]}>
               <Text style={styles.fieldLabelBadge}>{t('weightKg', lang)}</Text>
-              <TextInput style={[styles.inputText, styles.inputTextCompact]} keyboardType="numeric" value={newWeight} onChangeText={handleWeightChange} onSubmitEditing={handleAddPlayer} returnKeyType="done" placeholder={t('placeholderWeight', lang)} placeholderTextColor={COLORS.textMuted} />
+              <TextInput accessibilityLabel={t('weightKg', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('weightKg', lang) } as any) : {})} style={[styles.inputText, styles.inputTextCompact]} keyboardType="numeric" value={newWeight} onChangeText={handleWeightChange} onSubmitEditing={handleAddPlayer} returnKeyType="done" placeholder={t('placeholderWeight', lang)} placeholderTextColor={COLORS.textMuted} />
               </View>
             </View>
 
@@ -3132,6 +3021,8 @@ export default function App() {
               <Text style={styles.fieldLabelBadge}>{t('pseudonym', lang)}</Text>
               <View>
                 <TextInput 
+                    accessibilityLabel={t('pseudonym', lang)}
+                    {...(Platform.OS === 'web' ? ({ 'aria-label': t('pseudonym', lang) } as any) : {})}
                     style={[styles.inputText, isCompactSettingsUI && styles.inputTextCompact]} 
                     value={newName} 
                     onChangeText={handleNameChange} 
@@ -3164,7 +3055,7 @@ export default function App() {
 
             <View style={[styles.fieldBlock, isCompactSettingsUI && styles.fieldBlockCompact]}>
               <Text style={styles.fieldLabelBadge}>{t('weightKg', lang)}</Text>
-              <TextInput style={[styles.inputText, isCompactSettingsUI && styles.inputTextCompact]} keyboardType="numeric" value={newWeight} onChangeText={handleWeightChange} onSubmitEditing={handleAddPlayer} returnKeyType="done" placeholder={t('placeholderWeight', lang)} placeholderTextColor={COLORS.textMuted} />
+              <TextInput accessibilityLabel={t('weightKg', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('weightKg', lang) } as any) : {})} style={[styles.inputText, isCompactSettingsUI && styles.inputTextCompact]} keyboardType="numeric" value={newWeight} onChangeText={handleWeightChange} onSubmitEditing={handleAddPlayer} returnKeyType="done" placeholder={t('placeholderWeight', lang)} placeholderTextColor={COLORS.textMuted} />
             </View>
             
             <View style={[styles.optionGroup, isCompactSettingsUI && styles.optionGroupCompact]}>
@@ -3296,7 +3187,7 @@ export default function App() {
         )}
 
         {formError ? (
-          <View accessibilityRole="alert" style={styles.formErrorBanner}>
+          <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.formErrorBanner}>
             <Text style={styles.formErrorText}>{formError}</Text>
           </View>
         ) : null}
@@ -3333,13 +3224,13 @@ export default function App() {
           <View style={[styles.timeGridRow, isCompactSettingsUI && styles.timeGridRowCompact, stackTimeCards && styles.timeGridRowStacked]}>
             <View style={[styles.timeCard, isCompactSettingsUI && styles.timeCardCompact, stackTimeCards && styles.timeCardStacked]}>
               <Text style={[styles.timeCardLabel, isCompactSettingsUI && styles.timeCardLabelCompact]}>{t('roundMin', lang)}</Text>
-              <TextInput style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={roundTime} onChangeText={handleSetRoundTime} />
+              <TextInput accessibilityLabel={t('roundMin', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('roundMin', lang) } as any) : {})} style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={roundTime} onChangeText={handleSetRoundTime} />
             </View>
             <View style={[styles.timeCard, isCompactSettingsUI && styles.timeCardCompact, stackTimeCards && styles.timeCardStacked, sparringOptions.weightDivisionEnabled && { opacity: 0.45 }]}>
               <Text style={[styles.timeCardLabel, isCompactSettingsUI && styles.timeCardLabelCompact]}>{t('prepTimeS', lang)}</Text>
               {sparringOptions.weightDivisionEnabled
                 ? <Text style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact, { textAlign: 'center' }]}>20</Text>
-                : <TextInput style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={prepTime} onChangeText={handleSetPrepTime} />
+                : <TextInput accessibilityLabel={t('prepTimeS', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('prepTimeS', lang) } as any) : {})} style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={prepTime} onChangeText={handleSetPrepTime} />
               }
             </View>
           </View>
@@ -3348,12 +3239,12 @@ export default function App() {
               <Text style={[styles.timeCardLabel, isCompactSettingsUI && styles.timeCardLabelCompact]}>{t('restTimeS', lang)}</Text>
               {sparringOptions.weightDivisionEnabled
                 ? <Text style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact, { textAlign: 'center' }]}>20</Text>
-                : <TextInput style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={restTime} onChangeText={handleSetRestTime} />
+                : <TextInput accessibilityLabel={t('restTimeS', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('restTimeS', lang) } as any) : {})} style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={restTime} onChangeText={handleSetRestTime} />
               }
             </View>
             <View style={[styles.timeCard, isCompactSettingsUI && styles.timeCardCompact, stackTimeCards && styles.timeCardStacked]}>
               <Text style={[styles.timeCardLabel, isCompactSettingsUI && styles.timeCardLabelCompact]}>{t('rounds', lang)}</Text>
-              <TextInput style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={roundsTotal} onChangeText={handleSetRoundsTotal} />
+              <TextInput accessibilityLabel={t('rounds', lang)} {...(Platform.OS === 'web' ? ({ 'aria-label': t('rounds', lang) } as any) : {})} style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact]} keyboardType="numeric" value={roundsTotal} onChangeText={handleSetRoundsTotal} />
             </View>
           </View>
         </View>
@@ -3373,6 +3264,8 @@ export default function App() {
             return (
               <TouchableOpacity
                 key={mode}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
                 style={[
                   styles.vipButton,
                   isCompactSettingsUI && styles.vipButtonCompact,
@@ -3419,14 +3312,17 @@ export default function App() {
             </TouchableOpacity>
 
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 0 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel={`${t('infoLabel', lang)}: ${t('priorityLabel', lang)}`}
+                  accessibilityState={{ expanded: activeInfoTooltip === 'priority' }}
                   onPress={() => setActiveInfoTooltip(activeInfoTooltip === 'priority' ? null : 'priority')}
-                  style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: activeInfoTooltip === 'priority' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'priority' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}
+                  style={{ width: 44, height: 44, marginLeft: -10, justifyContent: 'center', alignItems: 'center' }}
                 >
-                  <Text style={{ color: activeInfoTooltip === 'priority' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: activeInfoTooltip === 'priority' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'priority' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}>
+                    <Text style={{ color: activeInfoTooltip === 'priority' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  </View>
                 </TouchableOpacity>
                 <Text style={[styles.optionGroupLabel, { marginBottom: 0 }]}>{t('priorityLabel', lang)}</Text>
               </View>
@@ -3438,7 +3334,7 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 }}
                   onPress={() => setSparringOptions(prev => ({ ...prev, prioritySlider: 0 }))}
                 >
                   <Text style={{ color: sparringOptions.prioritySlider <= 16 ? COLORS.accentCool : COLORS.textMuted, fontSize: isCompactSettingsUI ? 12 : 13, fontWeight: '700' }}>{t('skillsLabel', lang)}</Text>
@@ -3446,7 +3342,9 @@ export default function App() {
                 <View
                   accessible
                   accessibilityRole="adjustable"
-                  style={{ flex: 1, height: 34, justifyContent: 'center' }}
+                  accessibilityLabel={t('priorityLabel', lang)}
+                  accessibilityValue={{ min: 0, max: 100, now: sparringOptions.prioritySlider }}
+                  style={{ flex: 1, height: 44, justifyContent: 'center' }}
                   onLayout={(e) => { prioritySliderWidthRef.current = e.nativeEvent.layout.width; }}
                   onStartShouldSetResponder={() => true}
                   onMoveShouldSetResponder={() => true}
@@ -3473,6 +3371,10 @@ export default function App() {
                   {...(Platform.OS === 'web'
                     ? ({
                         tabIndex: 0,
+                        'aria-label': t('priorityLabel', lang),
+                        'aria-valuemin': 0,
+                        'aria-valuemax': 100,
+                        'aria-valuenow': sparringOptions.prioritySlider,
                         onKeyDown: (ke: any) => {
                           const snaps = [0, 33, 67, 100];
                           const idx = snaps.indexOf(sparringOptions.prioritySlider);
@@ -3506,7 +3408,7 @@ export default function App() {
                         height: 8,
                         borderRadius: 4,
                         backgroundColor: sparringOptions.prioritySlider >= snap ? COLORS.accentMain : COLORS.borderStrong,
-                        top: 13,
+                        top: 18,
                         pointerEvents: 'none',
                       } as any}
                     />
@@ -3521,7 +3423,7 @@ export default function App() {
                       height: 20,
                       borderRadius: 10,
                       backgroundColor: COLORS.accentMainStrong,
-                      top: 7,
+                      top: 12,
                       borderWidth: 2,
                       borderColor: COLORS.bgPanel,
                       elevation: 3,
@@ -3535,7 +3437,7 @@ export default function App() {
                 </View>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 4 }}
                   onPress={() => setSparringOptions(prev => ({ ...prev, prioritySlider: 100 }))}
                 >
                   <Text style={{ color: sparringOptions.prioritySlider >= 84 ? COLORS.accentMain : COLORS.textMuted, fontSize: isCompactSettingsUI ? 12 : 13, fontWeight: '700' }}>{t('weightLabel', lang)}</Text>
@@ -3544,14 +3446,17 @@ export default function App() {
             </View>
 
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 0 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel={`${t('infoLabel', lang)}: ${t('fightOrder', lang)}`}
+                  accessibilityState={{ expanded: activeInfoTooltip === 'order' }}
                   onPress={() => setActiveInfoTooltip(activeInfoTooltip === 'order' ? null : 'order')}
-                  style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: activeInfoTooltip === 'order' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'order' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}
+                  style={{ width: 44, height: 44, marginLeft: -10, justifyContent: 'center', alignItems: 'center' }}
                 >
-                  <Text style={{ color: activeInfoTooltip === 'order' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: activeInfoTooltip === 'order' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'order' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}>
+                    <Text style={{ color: activeInfoTooltip === 'order' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  </View>
                 </TouchableOpacity>
                 <Text style={[styles.optionGroupLabel, { marginBottom: 0 }]}>{t('fightOrder', lang)}</Text>
               </View>
@@ -3586,14 +3491,17 @@ export default function App() {
             </View>
 
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 0 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel={`${t('infoLabel', lang)}: ${t('weightDivision', lang)}`}
+                  accessibilityState={{ expanded: activeInfoTooltip === 'weight' }}
                   onPress={() => setActiveInfoTooltip(activeInfoTooltip === 'weight' ? null : 'weight')}
-                  style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: activeInfoTooltip === 'weight' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'weight' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}
+                  style={{ width: 44, height: 44, marginLeft: -10, justifyContent: 'center', alignItems: 'center' }}
                 >
-                  <Text style={{ color: activeInfoTooltip === 'weight' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: activeInfoTooltip === 'weight' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'weight' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}>
+                    <Text style={{ color: activeInfoTooltip === 'weight' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  </View>
                 </TouchableOpacity>
                 <Text style={[styles.optionGroupLabel, { marginBottom: 0 }]}>{t('weightDivision', lang)}</Text>
               </View>
@@ -3629,7 +3537,9 @@ export default function App() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Text style={{ color: COLORS.textSecondary, fontSize: isCompactSettingsUI ? 11 : 12 }}>{t('weightThresholdLabel', lang)}</Text>
                     <TextInput
-                      style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact, { width: 58, textAlign: 'center', paddingVertical: 4 }]}
+                      accessibilityLabel={`${t('weightDivision', lang)} ${t('weightThresholdLabel', lang)}`}
+                      {...(Platform.OS === 'web' ? ({ 'aria-label': `${t('weightDivision', lang)} ${t('weightThresholdLabel', lang)}` } as any) : {})}
+                      style={[styles.timeCardInput, isCompactSettingsUI && styles.timeCardInputCompact, { width: 62, minHeight: 44, textAlign: 'center', paddingVertical: 6 }]}
                       keyboardType="numeric"
                       value={weightThresholdInput}
                       onChangeText={(v) => {
@@ -3666,14 +3576,17 @@ export default function App() {
             </View>
 
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 0 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel={`${t('infoLabel', lang)}: ${t('genderMatching', lang)}`}
+                  accessibilityState={{ expanded: activeInfoTooltip === 'gender' }}
                   onPress={() => setActiveInfoTooltip(activeInfoTooltip === 'gender' ? null : 'gender')}
-                  style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: activeInfoTooltip === 'gender' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'gender' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}
+                  style={{ width: 44, height: 44, marginLeft: -10, justifyContent: 'center', alignItems: 'center' }}
                 >
-                  <Text style={{ color: activeInfoTooltip === 'gender' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: activeInfoTooltip === 'gender' ? COLORS.accentMain : COLORS.borderStrong, backgroundColor: activeInfoTooltip === 'gender' ? withAlpha(COLORS.accentMain, 0.18) : COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center' }}>
+                    <Text style={{ color: activeInfoTooltip === 'gender' ? COLORS.accentMain : COLORS.textSecondary, fontSize: 11, fontWeight: '800' }}>i</Text>
+                  </View>
                 </TouchableOpacity>
                 <Text style={[styles.optionGroupLabel, { marginBottom: 0 }]}>{t('genderMatching', lang)}</Text>
               </View>
@@ -3732,6 +3645,7 @@ export default function App() {
 
       <View style={[styles.leftActionStack, isCompactSettingsUI && styles.leftActionStackCompact]}>
         <TouchableOpacity
+          accessibilityRole="button"
           style={[styles.startButton, isCompactSettingsUI && styles.startButtonCompact]}
           onPress={handleStartTraining}
         >
@@ -3744,17 +3658,43 @@ export default function App() {
             {startTrainingLabel}
           </Text>
         </TouchableOpacity>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignItems: 'center' }}>
-          <TouchableOpacity style={[styles.aboutButtonInline, { marginTop: 0 }]} onPress={() => setIsAboutModalVisible(true)}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('aboutLabel', lang)}
+            style={[styles.aboutButtonInline, { marginTop: 0 }]}
+            onPress={() => setIsAboutModalVisible(true)}
+          >
             <Text style={styles.aboutButtonFixedText}>ℹ️</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.aboutButtonInline, { marginTop: 0 }]} onPress={() => { setStatsReferenceNow(Date.now()); setIsStatsModalVisible(true); }}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('statsLabel', lang)}
+            style={[styles.aboutButtonInline, { marginTop: 0 }]}
+            onPress={() => { setStatsReferenceNow(Date.now()); setIsStatsModalVisible(true); }}
+          >
             <Text style={styles.statsButtonText}>📊</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityLabel={t('privacyLabel', lang)}
+            {...WEB_PRIVACY_LINK_PROPS}
+            style={[styles.aboutButtonInline, { marginTop: 0 }]}
+            onPress={() => {
+              if (Platform.OS !== 'web') {
+                Linking.openURL('https://znimnierobie.pl/privacy/').catch(() => {});
+              }
+            }}
+          >
+            <Text style={styles.statsButtonText}>🔒</Text>
           </TouchableOpacity>
           <View style={styles.langSwitchRow}>
             {LANGUAGE_OPTIONS.map(opt => (
               <TouchableOpacity
                 key={opt.value}
+                accessibilityRole="button"
+                accessibilityLabel={opt.label}
+                accessibilityState={{ selected: lang === opt.value }}
                 style={[styles.langSwitchBtn, lang === opt.value && styles.langSwitchBtnActive]}
                 onPress={() => handleSelectLanguage(opt.value)}
               >
@@ -3770,7 +3710,7 @@ export default function App() {
   const isCompactModalLayout = screenWidth < 540;
 
   const dropoutModal = (
-    <Modal visible={isDropoutModalVisible} transparent={true} animationType="fade" onRequestClose={handleCloseDropoutModal}>
+    <Modal visible={isDropoutModalVisible} transparent={true} animationType="fade" accessibilityViewIsModal onRequestClose={handleCloseDropoutModal}>
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContent, styles.dropoutModalContent, isCompactModalLayout && { padding: 14, borderRadius: 20 }]}>
           <Text style={[styles.modalTitle, isCompactModalLayout && { fontSize: 21, marginBottom: 12 }]}>{t('dropoutTitle', lang)}</Text>
@@ -3794,7 +3734,7 @@ export default function App() {
                     : [...prev, p.id]
                 );
               };
-              const accentColor = mode === 'ONE_ROUND' ? COLORS.accentMain : COLORS.accentAlert;
+              const accentColor = mode === 'ONE_ROUND' ? COLORS.accentMain : COLORS.accentAlertText;
               return (
                 <View
                   key={p.id}
@@ -3822,7 +3762,7 @@ export default function App() {
                       <Text style={[
                         styles.dropoutModePillText,
                         isCompactModalLayout && { fontSize: 11 },
-                        isSelected && mode === 'FULL' && { color: COLORS.accentAlert },
+                        isSelected && mode === 'FULL' && { color: COLORS.accentAlertText },
                       ]}>{t('dropoutModeFull', lang)}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -3885,7 +3825,7 @@ export default function App() {
   const selectedClubDBCount = selectedClubDBPlayerIds.length;
 
   const clubDBModal = (
-    <Modal visible={isClubDBModalVisible} transparent={true} animationType="fade" onRequestClose={() => setIsClubDBModalVisible(false)}>
+    <Modal visible={isClubDBModalVisible} transparent={true} animationType="fade" accessibilityViewIsModal onRequestClose={() => setIsClubDBModalVisible(false)}>
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContent, styles.dropoutModalContent, isCompactModalLayout && { padding: 14, borderRadius: 20 }]}>
           <Text style={[styles.modalTitle, isCompactModalLayout && { fontSize: 22, marginBottom: 12 }]}>{t('clubDBTitle', lang)}</Text>
@@ -3894,6 +3834,8 @@ export default function App() {
           </Text>
           <View style={styles.clubDBSearchWrap}>
             <TextInput
+              accessibilityLabel={t('searchByName', lang)}
+              {...(Platform.OS === 'web' ? ({ 'aria-label': t('searchByName', lang) } as any) : {})}
               style={styles.clubDBSearchInput}
               value={clubDBSearchText}
               onChangeText={setClubDBSearchText}
@@ -3997,9 +3939,9 @@ export default function App() {
   if (!langLoaded) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
-          <Image source={APP_LOGOS[lang]} style={{ width: 120, height: 120, borderRadius: 24 }} resizeMode="contain" />
-          <Text style={{ color: COLORS.textMuted, fontSize: 14, fontWeight: '600', letterSpacing: 0.6 }}>{t('loadingApp', lang)}</Text>
+        <View {...WEB_MAIN_PROPS} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
+          <Image {...WEB_LOGO_PRIORITY_PROPS} accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round(120 * LOGO_ASPECT_RATIOS[lang]), height: 120, borderRadius: 24 }} resizeMode="contain" />
+          <Text {...WEB_H1_PROPS} style={{ color: COLORS.textMuted, fontSize: 14, fontWeight: '600', letterSpacing: 0.6 }}>{t('loadingApp', lang)}</Text>
         </View>
       </SafeAreaView>
     );
@@ -4013,11 +3955,12 @@ export default function App() {
       { bg: 'rgba(247, 183, 51, 0.10)', border: 'rgba(247, 183, 51, 0.4)', accent: COLORS.accentMain },
       { bg: 'rgba(76, 217, 100, 0.10)', border: 'rgba(76, 217, 100, 0.4)', accent: '#4CD964' },
     ];
+    const langTitleFont = Math.round(clamp(26, screenWidth * 0.082, 36));
     return (
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.langPickerContainer}>
-          <Image source={APP_LOGOS[lang]} style={{ width: logoSize, height: logoSize, borderRadius: Math.round(logoSize * 0.12), marginBottom: 28 }} resizeMode="contain" />
-          <Text style={styles.langPickerTitle}>Z NIM NIE ROBIĘ</Text>
+        <View {...WEB_MAIN_PROPS} style={styles.langPickerContainer}>
+          <Image {...WEB_LOGO_PRIORITY_PROPS} accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round(logoSize * LOGO_ASPECT_RATIOS[lang]), height: logoSize, borderRadius: Math.round(logoSize * 0.12), marginBottom: 28 }} resizeMode="contain" />
+          <Text {...WEB_H1_PROPS} style={[styles.langPickerTitle, { fontSize: langTitleFont }]}>Z NIM NIE ROBIĘ</Text>
           <View style={styles.langPickerDivider} />
           <View style={styles.langPickerOptions}>
             {LANGUAGE_OPTIONS.map((opt, i) => {
@@ -4025,6 +3968,7 @@ export default function App() {
               return (
                 <TouchableOpacity
                   key={opt.value}
+                  accessibilityRole="button"
                   style={[styles.langPickerBtn, { backgroundColor: c.bg, borderColor: c.border }]}
                   onPress={() => { handleSelectLanguage(opt.value); setCurrentScreen('settings'); }}
                   activeOpacity={0.8}
@@ -4040,6 +3984,18 @@ export default function App() {
               );
             })}
           </View>
+          <TouchableOpacity
+            accessibilityRole="link"
+            {...WEB_PRIVACY_LINK_PROPS}
+            style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', marginTop: 22, paddingHorizontal: 14 }}
+            onPress={() => {
+              if (Platform.OS !== 'web') {
+                Linking.openURL('https://znimnierobie.pl/privacy/').catch(() => {});
+              }
+            }}
+          >
+            <Text style={{ color: COLORS.textMuted, fontSize: 13, fontWeight: '600' }}>{t('privacyLabel', lang)}</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -4053,13 +4009,13 @@ export default function App() {
     const finishedGap = Math.round(clamp(6, screenHeight * 0.02, 16));
     return (
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.finishedContainer}>
+        <View {...WEB_MAIN_PROPS} style={styles.finishedContainer}>
           <View style={[styles.finishedTextWrap, { gap: finishedGap }]}>
-            <Image source={APP_LOGOS[lang]} style={{ width: finishedLogoSize, height: finishedLogoSize, borderRadius: Math.round(finishedLogoSize * 0.08), marginBottom: finishedGap / 2 }} resizeMode="contain" />
-            <Text style={[styles.finishedTextBig, { fontSize: finishedBigFont, lineHeight: Math.round(finishedBigFont * 1.05) }]} adjustsFontSizeToFit={true} numberOfLines={1}>{t('thanks', lang)}</Text>
+            <Image accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round(finishedLogoSize * LOGO_ASPECT_RATIOS[lang]), height: finishedLogoSize, borderRadius: Math.round(finishedLogoSize * 0.08), marginBottom: finishedGap / 2 }} resizeMode="contain" />
+            <Text {...WEB_H1_PROPS} style={[styles.finishedTextBig, { fontSize: finishedBigFont, lineHeight: Math.round(finishedBigFont * 1.05) }]} adjustsFontSizeToFit={true} numberOfLines={1}>{t('thanks', lang)}</Text>
             <Text style={[styles.finishedTextSmall, { fontSize: finishedSmallFont, lineHeight: Math.round(finishedSmallFont * 1.1) }]} adjustsFontSizeToFit={true} numberOfLines={1}>{t('goodJob', lang)}</Text>
           </View>
-          <TouchableOpacity style={[styles.finishedReturnBtn, { paddingVertical: Math.round(finishedBtnFont * 0.6), paddingHorizontal: Math.round(finishedBtnFont * 1.2) }]} onPress={() => setCurrentScreen('settings')}>
+          <TouchableOpacity accessibilityRole="button" style={[styles.finishedReturnBtn, { minHeight: 44, justifyContent: 'center', paddingVertical: Math.round(finishedBtnFont * 0.6), paddingHorizontal: Math.round(finishedBtnFont * 1.2) }]} onPress={() => setCurrentScreen('settings')}>
             <Text style={[styles.finishedReturnText, { fontSize: finishedBtnFont }]}>{t('backToMenu', lang)}</Text>
           </TouchableOpacity>
         </View>
@@ -4381,8 +4337,10 @@ export default function App() {
         (screenHeight < 560 && screenWidth < 980)
       );
 
-      const dwMeasuredMainWidth = isDwojkiPrepGrid && zadaniowkiMainLayout.width > 0 ? zadaniowkiMainLayout.width : screenWidth;
-      const dwMeasuredMainHeight = isDwojkiPrepGrid && zadaniowkiMainLayout.height > 0
+      const dwMeasuredMainWidth = isDwojkiPrepGrid && !isDwojkiPhoneView && zadaniowkiMainLayout.width > 0
+        ? Math.min(zadaniowkiMainLayout.width, screenWidth)
+        : screenWidth;
+      const dwMeasuredMainHeight = isDwojkiPrepGrid && !isDwojkiPhoneView && zadaniowkiMainLayout.height > 0
         ? zadaniowkiMainLayout.height
         : Math.max(260, screenHeight - topBarMetrics.estimatedHeight - bottomBarMetrics.estimatedHeight - 28);
       const dwContentWidth = Math.max(260, dwMeasuredMainWidth - dwPairOuterPadding * 2);
@@ -4443,37 +4401,6 @@ export default function App() {
       }
 
       const dwGridMinCardHeight = screenWidth >= 1000 ? 36 : 68;
-      const _dwKidsGridSpec = isDwojkiPrepGrid ? getBestPairGridSpec({
-        count: kidsPairs.length,
-        sectionWidth: dwKidsBodyWidth,
-        sectionHeight: dwSectionBodyHeight,
-        cellPadding: dwPairCellPadding,
-        minCardWidth: isDwojkiPhoneView ? dwKidsBodyWidth : 180,
-        minCardHeight: isDwojkiPhoneView ? dwPhonePairCardHeight : dwGridMinCardHeight,
-        preferredCardWidth: isDwojkiPhoneView ? dwKidsBodyWidth : 240,
-        maxCols: isDwojkiPhoneView ? 1 : Math.min(kidsPairs.length || 1, 2),
-        allowScroll: isDwojkiPhoneView,
-      }) : { cols: 1, rows: 0, cardWidth: 0, cardHeight: 0 };
-      const _dwAdultsGridSpec = isDwojkiPrepGrid ? getBestPairGridSpec({
-        count: adultsPairs.length,
-        sectionWidth: dwAdultsBodyWidth,
-        sectionHeight: dwSectionBodyHeight,
-        cellPadding: dwPairCellPadding,
-        minCardWidth: isDwojkiPhoneView ? dwAdultsBodyWidth : 180,
-        minCardHeight: isDwojkiPhoneView ? dwPhonePairCardHeight : dwGridMinCardHeight,
-        preferredCardWidth: isDwojkiPhoneView ? dwAdultsBodyWidth : 300,
-        maxCols: isDwojkiPhoneView
-          ? 1
-          : Math.min(adultsPairs.length || 1, dwAdultsBodyWidth >= 600 ? 4 : dwAdultsBodyWidth >= 400 ? 3 : 2),
-        allowScroll: isDwojkiPhoneView,
-      }) : { cols: 1, rows: 0, cardWidth: 0, cardHeight: 0 };
-
-      const _dwKidsSectionStyle = hasBothSections
-        ? { flexBasis: dwKidsSectionWidth, width: dwKidsSectionWidth, maxWidth: dwKidsSectionWidth, flexGrow: 0, flexShrink: 0 }
-        : { flex: 1 };
-      const _dwAdultsSectionStyle = hasBothSections
-        ? { flexBasis: dwAdultsSectionWidth, width: dwAdultsSectionWidth, maxWidth: dwAdultsSectionWidth, flexGrow: 0, flexShrink: 0 }
-        : { flex: 1 };
       const dwStackTopBar = isDwojkiPhoneView && screenWidth < 560;
 
       const getLastRowOffset = (index: number, count: number, cols: number) => {
@@ -4614,10 +4541,10 @@ export default function App() {
 
           return (
             <SafeAreaView style={styles.safeArea}>
-              <View style={[styles.timerContainerGigantic, { paddingVertical: 4 }]}>
+              <View {...WEB_MAIN_PROPS} style={[styles.timerContainerGigantic, { paddingVertical: 4 }]}>
                 
                 <View style={{width: '100%', alignItems: 'center', paddingTop: 4, paddingHorizontal: 8}}>
-                  <Text style={[styles.roundInfoGigantic, {marginTop: 0, fontSize: phaseHeaderFont}]}>
+                  <Text {...WEB_H1_PROPS} style={[styles.roundInfoGigantic, {marginTop: 0, fontSize: phaseHeaderFont}]}>
                       <Text style={{color: COLORS.textPrimary}}>{t('roundOf', lang)} {isDrille && isRest ? currentRound + 1 : currentRound} / {roundsTotal} </Text>
                       {!isDrille && <Text style={{color: COLORS.textMuted}}>({t('stage', lang)} {step}/{stepsTotal}) · </Text>}
                       {isDrille && <Text style={{color: COLORS.textMuted}}>- </Text>}
@@ -4701,7 +4628,7 @@ export default function App() {
                             </Text>
                         )}
                         {isDwojki && currentResting.length > 0 && (
-                            <Text style={{ fontSize: mainRestFont, fontWeight: '900', color: COLORS.accentAlert, textAlign: 'center', marginTop: 4 }}>
+                            <Text style={{ fontSize: mainRestFont, fontWeight: '900', color: COLORS.accentAlertText, textAlign: 'center', marginTop: 4 }}>
                                 {formatRestingInline(currentResting, lang)}
                             </Text>
                         )}
@@ -4737,7 +4664,7 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonGigantic, { paddingVertical: btnPaddingV, minWidth: screenWidth < 680 ? '46%' : undefined }, styles.btnSecondary]} onPress={handleOpenDropoutModal}>
-                    <Text style={[styles.controlButtonTextGigantic, { fontSize: screenWidth < 680 ? 18 : 26, color: COLORS.accentAlert }]} numberOfLines={1}>
+                    <Text style={[styles.controlButtonTextGigantic, { fontSize: screenWidth < 680 ? 18 : 26, color: COLORS.accentAlertText }]} numberOfLines={1}>
                         {t('dropout', lang)}
                     </Text>
                   </TouchableOpacity>
@@ -4817,64 +4744,6 @@ export default function App() {
           return null;
       };
 
-      const _renderPrepGridCells = (
-        groups: any[],
-        cols: number,
-        rows: number,
-        cardWidth: number,
-        cardHeight: number,
-        keyPrefix: string,
-      ) => {
-        const safeCols = Math.max(1, cols);
-        const safeRows = Math.max(1, rows);
-
-        return groups.map((group: any, index: number) => (
-          <View
-            key={`${keyPrefix}-${index}`}
-            style={{
-              width: `${100 / safeCols}%` as any,
-              height: shouldScrollTriadGrid
-                ? cardHeight + responsiveCellPadding * 2
-                : `${100 / safeRows}%` as any,
-              padding: isTriadPrepGrid ? responsiveCellPadding : 4,
-            }}
-          >
-            {renderZadaniowkiCardPrep(group, cardWidth, cardHeight)}
-          </View>
-        ));
-      };
-
-      const _renderMergedGridCells = (
-        items: MergedGridItem[],
-        cols: number,
-        triadCardWidth: number,
-        triadCardHeight: number,
-        duoCardWidth: number,
-        duoCardHeight: number,
-        keyPrefix: string,
-      ) => {
-        const safeCols = Math.max(1, cols);
-
-        return items.map((item, index) => {
-          const cw = item.isDuo ? duoCardWidth : triadCardWidth;
-          const ch = item.isDuo ? duoCardHeight : triadCardHeight;
-          const _totalRows = Math.ceil(items.length / safeCols);
-          return (
-            <View
-              key={`${keyPrefix}-${index}`}
-              style={{
-                width: `${100 / safeCols}%` as any,
-                height: ch + responsiveCellPadding * 2,
-                padding: responsiveCellPadding,
-                overflow: 'hidden' as const,
-              }}
-            >
-              {renderZadaniowkiCardPrep(item.group, cw, ch)}
-            </View>
-          );
-        });
-      };
-
       // --- Dwójki prep grid: sparring-style rendering ---
       if (isDwojkiPrepGrid) {
         const renderDwPairCard = (match: Match, cardWidth: number, cardHeight: number) => {
@@ -4896,92 +4765,7 @@ export default function App() {
           );
         };
 
-        const renderDwPairCells = (
-          matches: Match[],
-          spec: PairGridSpec,
-          keyPrefix: string,
-        ) => matches.map((match, index) => {
-          const cellWidth = `${100 / Math.max(1, spec.cols)}%`;
-          const cellHeight = `${100 / Math.max(1, spec.rows)}%`;
-          const lastRowOffset = getCenteredLastRowOffset(index, matches.length, Math.max(1, spec.cols));
-          return (
-            <View
-              key={`${keyPrefix}-${match.p1.id}-${match.p2.id}-${index}`}
-              style={{
-                width: isDwojkiPhoneView ? '100%' : cellWidth as any,
-                height: isDwojkiPhoneView ? (spec.cardHeight + dwPairCellPadding * 2) : cellHeight as any,
-                padding: dwPairCellPadding,
-                marginLeft: !isDwojkiPhoneView && lastRowOffset ? `${lastRowOffset}%` as any : 0,
-              }}
-            >
-              {renderDwPairCard(match, spec.cardWidth, spec.cardHeight)}
-            </View>
-          );
-        });
-
-        const renderDwPhonePairList = (
-          matches: Match[],
-          keyPrefix: string,
-        ) => (
-          <View style={styles.timerPairPhoneList}>
-            {matches.map((match, index) => (
-              <View
-                key={`${keyPrefix}-phone-${match.p1.id}-${match.p2.id}-${index}`}
-                style={{ width: '100%', paddingVertical: dwPairCellPadding }}
-              >
-                <View style={{ width: '100%', height: dwPhonePairCardHeight }}>
-                  {renderDwPairCard(
-                    match,
-                    Math.max(220, dwPhoneSectionWidth - dwPairSectionPadding * 2 - dwPairCellPadding * 2),
-                    dwPhonePairCardHeight,
-                  )}
-                </View>
-              </View>
-            ))}
-          </View>
-        );
-
-        const _renderDwMatchSection = (
-          title: string,
-          color: string,
-          matches: Match[],
-          spec: PairGridSpec,
-          sectionStyle: any,
-          keyPrefix: string,
-        ) => (
-          <View
-            style={[
-              styles.sideSection,
-              isDwojkiPhoneView ? styles.sideSectionStacked : sectionStyle,
-              {
-                paddingHorizontal: dwPairSectionPadding,
-                paddingTop: dwPairSectionPadding,
-                paddingBottom: dwPairSectionPadding,
-              },
-              !isDwojkiPhoneView && (screenWidth >= 1000 ? {} : { height: dwSplitAreaHeight }),
-            ]}
-          >
-            <View style={[styles.matchSectionAccent, { backgroundColor: color }]} />
-            <View style={[styles.matchSectionHeader, { minHeight: dwPairHeaderHeight }]}>
-              <Text style={[styles.matchSectionTitle, { color }]}>{title}</Text>
-            </View>
-            {isDwojkiPhoneView ? (
-              renderDwPhonePairList(matches, keyPrefix)
-            ) : (
-              <View
-                style={[
-                  styles.gridWrap,
-                  styles.gridWrapNoScroll,
-                  { flex: 1, marginHorizontal: -dwPairCellPadding, marginBottom: -dwPairCellPadding },
-                ]}
-              >
-                {renderDwPairCells(matches, spec, keyPrefix)}
-              </View>
-            )}
-          </View>
-        );
-
-        const dwAllPairs = [...currentMatches].sort((a, b) => getPairSortKey(a) - getPairSortKey(b));
+        const dwAllPairs = sortedCurrentMatches;
         const dwUnifiedBodyWidth = isDwojkiPhoneView
           ? dwPhoneSectionWidth - dwPairSectionPadding * 2
           : Math.max(220, dwSplitAreaWidth - dwPairSectionPadding * 2);
@@ -5000,11 +4784,17 @@ export default function App() {
             })
           : { cols: 1, rows: 0, cardWidth: 0, cardHeight: 0 };
 
-        const dwojkiPairLegendItems = getPairLegendItems(dwAllPairs);
+        const dwojkiPairLegendItems = currentMatchLegendItems;
         const dwojkiRestingInline = formatRestingInline(currentResting, lang);
 
         const dwPairsContent = (() => {
-          if (dwAllPairs.length === 0) return null;
+          if (dwAllPairs.length === 0) {
+            return (
+              <View style={[styles.sideSection, styles.emptyPairsSection, { padding: dwPairSectionPadding }]}>
+                <Text style={styles.emptyPairsText}>{t('notEnoughActivePlayers', lang)}</Text>
+              </View>
+            );
+          }
           if (isDwojkiPhoneView) {
             return (
               <View style={[styles.sideSection, { paddingHorizontal: dwPairSectionPadding, paddingVertical: dwPairSectionPadding, width: '100%' }]}>
@@ -5064,6 +4854,7 @@ export default function App() {
 
         return (
           <SafeAreaView style={styles.safeArea}>
+            <View {...WEB_MAIN_PROPS} style={{ flex: 1 }}>
             <View
               style={[
                 styles.topBar,
@@ -5074,10 +4865,10 @@ export default function App() {
               {topBarWatermark}
               <View style={{ flex: dwStackTopBar ? 0 : 1, width: dwStackTopBar ? '100%' : undefined, minWidth: 0, paddingRight: dwStackTopBar ? 0 : 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  {!isDwojkiPhoneView && <Image source={APP_LOGOS[lang]} style={{ width: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
+                  {!isDwojkiPhoneView && <Image accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round((topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8) * LOGO_ASPECT_RATIOS[lang]), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
-                      <Text style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
+                      <Text {...WEB_H1_PROPS} style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
                       {dwojkiPairLegendItems.length > 0 && (
                         <PairCategoryLegend items={dwojkiPairLegendItems} fontSize={Math.max(10, topBarMetrics.roundFont * 0.55)} compact lang={lang} />
                       )}
@@ -5085,7 +4876,7 @@ export default function App() {
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 }}>
                       <Text style={[styles.topBarPhase, { color: COLORS.accentMain, fontSize: topBarMetrics.phaseFont }]}>{t('preparation', lang)}</Text>
                       {dwojkiRestingInline.length > 0 && (
-                        <Text style={{ color: COLORS.accentAlert, fontSize: Math.max(10, topBarMetrics.phaseFont * 0.62), fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 }} numberOfLines={2}>
+                        <Text style={{ color: COLORS.accentAlertText, fontSize: Math.max(10, topBarMetrics.phaseFont * 0.62), fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 }} numberOfLines={2}>
                           • {dwojkiRestingInline}
                         </Text>
                       )}
@@ -5129,6 +4920,7 @@ export default function App() {
 
             {isDwojkiPhoneView ? (
               <ScrollView
+                {...(Platform.OS === 'web' ? ({ tabIndex: 0, 'aria-label': t('roundOf', lang) } as any) : {})}
                 style={styles.timerScroll}
                 contentContainerStyle={[
                   styles.timerScrollContent,
@@ -5156,17 +4948,18 @@ export default function App() {
             )}
 
             <View style={[styles.bottomButtonsBar, { paddingHorizontal: bottomBarMetrics.gap, paddingVertical: bottomBarMetrics.gap, flexWrap: bottomBarMetrics.wrap ? 'wrap' : 'nowrap' }]}>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, isActive ? styles.btnStandard : styles.btnImportant]} onPress={() => setIsActive(!isActive)}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }, isActive ? { color: COLORS.textPrimary } : { color: COLORS.bgMain }]}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '46%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, isActive ? styles.btnStandard : styles.btnImportant]} onPress={() => setIsActive(!isActive)}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }, isActive ? { color: COLORS.textPrimary } : { color: COLORS.bgMain }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                   {isActive ? t('pause', lang) : t('resume', lang)}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnSecondary]} onPress={handleOpenDropoutModal}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlert }]}>{t('dropout', lang)}</Text>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '46%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnSecondary]} onPress={handleOpenDropoutModal}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlertText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('dropout', lang)}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnStop]} onPress={handleStopTraining}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]}>{t('endTraining', lang)}</Text>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '96%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnStop]} onPress={handleStopTraining}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('endTraining', lang)}</Text>
               </TouchableOpacity>
+            </View>
             </View>
             {dropoutModal}
           </SafeAreaView>
@@ -5174,21 +4967,21 @@ export default function App() {
       }
       
       // Category legend + inline resting for triad PREP topbar.
-      const triadAllGroups = [...zadaniowkiGroups];
-      const triadPairLegendItems = getGroupLegendItems(triadAllGroups);
+      const triadPairLegendItems = triadGroupLegendItems;
       const triadRestingInline = formatRestingInline(currentResting, lang);
       const stackTriadTopBar = screenWidth < 560;
 
       return (
         <SafeAreaView style={styles.safeArea}>
+          <View {...WEB_MAIN_PROPS} style={{ flex: 1 }}>
           <View style={[styles.topBar, stackTriadTopBar && styles.topBarStacked, { paddingHorizontal: topBarMetrics.paddingHorizontal, paddingVertical: topBarMetrics.paddingVertical, overflow: 'hidden' }]}>
             {topBarWatermark}
             <View style={{ flex: stackTriadTopBar ? 0 : 1, width: stackTriadTopBar ? '100%' : undefined, minWidth: 0, paddingRight: stackTriadTopBar ? 0 : 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                {screenWidth >= 760 && <Image source={APP_LOGOS[lang]} style={{ width: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
+                {screenWidth >= 760 && <Image accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round((topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8) * LOGO_ASPECT_RATIOS[lang]), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
-                    <Text style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
+                    <Text {...WEB_H1_PROPS} style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
                     {triadPairLegendItems.length > 0 && (
                       <PairCategoryLegend items={triadPairLegendItems} fontSize={Math.max(10, topBarMetrics.roundFont * 0.55)} compact lang={lang} />
                     )}
@@ -5196,7 +4989,7 @@ export default function App() {
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 }}>
                     <Text style={[styles.topBarPhase, { color: COLORS.accentMain, fontSize: topBarMetrics.phaseFont }]}>{t('preparation', lang)}</Text>
                     {triadRestingInline.length > 0 && (
-                      <Text style={{ color: COLORS.accentAlert, fontSize: Math.max(10, topBarMetrics.phaseFont * 0.62), fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 }} numberOfLines={2}>
+                      <Text style={{ color: COLORS.accentAlertText, fontSize: Math.max(10, topBarMetrics.phaseFont * 0.62), fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 }} numberOfLines={2}>
                         • {triadRestingInline}
                       </Text>
                     )}
@@ -5249,6 +5042,7 @@ export default function App() {
           </View>
 
           <ScrollView
+            {...(Platform.OS === 'web' && shouldScrollTriadGrid ? ({ tabIndex: 0, 'aria-label': t('roundOf', lang) } as any) : {})}
             style={[
               styles.matchmakingMainContainer,
               isTriadPrepGrid && {
@@ -5265,15 +5059,14 @@ export default function App() {
             {(() => {
               // === UNIFIED ZADANIÓWKI PREP BLOCK ===
               // One block for all groups (KID + ADULT, triads + duos), color-coded per category.
-              const sortedUnifiedGroups = [...zadaniowkiGroups]
-                .sort((a, b) => {
-                  const colA = getGroupCardColors(a).primary;
-                  const colB = getGroupCardColors(b).primary;
-                  const idxA = PAIR_CATEGORY_ORDER.findIndex(c => PAIR_CATEGORY_COLORS[c] === colA);
-                  const idxB = PAIR_CATEGORY_ORDER.findIndex(c => PAIR_CATEGORY_COLORS[c] === colB);
-                  return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
-                });
-              if (sortedUnifiedGroups.length === 0) return null;
+              const sortedUnifiedGroups = sortedUnifiedTriadGroups;
+              if (sortedUnifiedGroups.length === 0) {
+                return (
+                  <View style={[styles.sideSection, styles.emptyPairsSection, { padding: responsiveSectionPadding }]}>
+                    <Text style={styles.emptyPairsText}>{t('notEnoughActivePlayers', lang)}</Text>
+                  </View>
+                );
+              }
 
               const unifiedSectionWidth = splitAreaWidth;
               const unifiedBodyWidth = Math.max(220, unifiedSectionWidth - responsiveSectionPadding * 2);
@@ -5352,17 +5145,18 @@ export default function App() {
           </ScrollView>
 
           <View style={[styles.bottomButtonsBar, { paddingHorizontal: bottomBarMetrics.gap, paddingVertical: bottomBarMetrics.gap, flexWrap: bottomBarMetrics.wrap ? 'wrap' : 'nowrap' }]}>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, isActive ? styles.btnStandard : styles.btnImportant]} onPress={() => setIsActive(!isActive)}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }, isActive ? {color: COLORS.textPrimary} : {color: COLORS.bgMain}]}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '46%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, isActive ? styles.btnStandard : styles.btnImportant]} onPress={() => setIsActive(!isActive)}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }, isActive ? {color: COLORS.textPrimary} : {color: COLORS.bgMain}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                     {isActive ? t('pause', lang) : t('resume', lang)}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnSecondary]} onPress={handleOpenDropoutModal}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlert }]}>{t('dropout', lang)}</Text>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '46%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnSecondary]} onPress={handleOpenDropoutModal}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlertText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('dropout', lang)}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '47%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnStop]} onPress={handleStopTraining}>
-                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]}>{t('endTraining', lang)}</Text>
+              <TouchableOpacity accessibilityRole="button" style={[styles.controlButtonSmall, { paddingVertical: bottomBarMetrics.buttonPaddingVertical, paddingHorizontal: bottomBarMetrics.buttonPaddingHorizontal, minWidth: bottomBarMetrics.buttonMinWidth, marginHorizontal: bottomBarMetrics.gap / 2, marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0, flexBasis: bottomBarMetrics.wrap ? '96%' : undefined, flexGrow: bottomBarMetrics.wrap ? 1 : 0 }, styles.btnStop]} onPress={handleStopTraining}>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('endTraining', lang)}</Text>
               </TouchableOpacity>
+          </View>
           </View>
           {dropoutModal}
         </SafeAreaView>
@@ -5423,21 +5217,26 @@ export default function App() {
           <Text style={{ color: phase === 'WORK' ? COLORS.textMuted : COLORS.accentMain, fontSize: clamp(11, wdPairNameFont * 0.85, 16), fontWeight: '800', minHeight: Math.max(24, wdRowHeight * 0.85), lineHeight: Math.max(22, Math.round(wdRowHeight * 0.82)), paddingHorizontal: 4, marginBottom: 4 }}>
             {wdDisplayTitle}
           </Text>
-          {wdDisplayMatches.map((m, i) => (
-            <View key={`p-${i}`} style={{
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-              backgroundColor: phase === 'WORK' ? COLORS.bgPanel2 : withAlpha(COLORS.accentMain, 0.08),
-              borderRadius: 8, paddingHorizontal: 10, minHeight: wdRowHeight, paddingVertical: 4, marginBottom: 4,
-              borderWidth: phase === 'PREP' ? 1 : 0, borderColor: withAlpha(COLORS.accentMain, 0.25),
-              opacity: phase === 'WORK' ? 0.72 : 1,
-            }}>
-              <Text style={{ color: COLORS.textPrimary, fontSize: wdPairNameFont, fontWeight: '700', flex: 1, minWidth: 0 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{m.p1.id}</Text>
-              <Text style={{ color: COLORS.textMuted, fontSize: Math.max(10, wdPairNameFont - 3), marginHorizontal: 8 }}>vs</Text>
-              <Text style={{ color: COLORS.textPrimary, fontSize: wdPairNameFont, fontWeight: '700', flex: 1, minWidth: 0, textAlign: 'right' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{m.p2.id}</Text>
-            </View>
-          ))}
+          {wdDisplayMatches.map((m, i) => {
+            const wdSlotW = Math.max(96, (isCompactWdLayout ? screenWidth - 52 : screenWidth * 0.5 - 52) / 2 - 14);
+            const p1Font = getFittedFontSize(wdSlotW, wdRowHeight, m.p1.id.length, 10, wdPairNameFont, 0.84, 0.62);
+            const p2Font = getFittedFontSize(wdSlotW, wdRowHeight, m.p2.id.length, 10, wdPairNameFont, 0.84, 0.62);
+            return (
+              <View key={`p-${i}`} style={{
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                backgroundColor: phase === 'WORK' ? COLORS.bgPanel2 : withAlpha(COLORS.accentMain, 0.08),
+                borderRadius: 8, paddingHorizontal: 10, minHeight: wdRowHeight, paddingVertical: 4, marginBottom: 4,
+                borderWidth: phase === 'PREP' ? 1 : 0, borderColor: withAlpha(COLORS.accentMain, 0.25),
+                opacity: phase === 'WORK' ? 0.72 : 1,
+              }}>
+                <Text style={{ color: COLORS.textPrimary, fontSize: p1Font, fontWeight: '700', flex: 1, minWidth: 0 }} numberOfLines={isCompactWdLayout ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.55}>{m.p1.id}</Text>
+                <Text style={{ color: COLORS.textMuted, fontSize: Math.max(10, wdPairNameFont - 3), marginHorizontal: 8 }}>vs</Text>
+                <Text style={{ color: COLORS.textPrimary, fontSize: p2Font, fontWeight: '700', flex: 1, minWidth: 0, textAlign: 'right' }} numberOfLines={isCompactWdLayout ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.55}>{m.p2.id}</Text>
+              </View>
+            );
+          })}
           {wdDisplayResting.length > 0 && (
-            <Text style={{ color: COLORS.accentAlert, fontSize: Math.max(11, wdPairNameFont - 2), fontWeight: '700', paddingHorizontal: 4, marginTop: 2 }} numberOfLines={2}>
+            <Text style={{ color: COLORS.accentAlertText, fontSize: Math.max(11, wdPairNameFont - 2), fontWeight: '700', paddingHorizontal: 4, marginTop: 2 }} numberOfLines={2}>
               {t('restLabel', lang)} {wdDisplayResting.map(r => r.id).join(', ')}
             </Text>
           )}
@@ -5446,10 +5245,10 @@ export default function App() {
 
       return (
         <SafeAreaView style={styles.safeArea}>
-          <View style={{ flex: 1, backgroundColor: COLORS.bgMain }}>
+          <View {...WEB_MAIN_PROPS} style={{ flex: 1, backgroundColor: COLORS.bgMain }}>
             {/* Header */}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: COLORS.bgPanel, gap: 8 }}>
-              <Text style={{ color: COLORS.textPrimary, fontSize: clamp(14, screenWidth * 0.016, 20), fontWeight: '700' }}>
+              <Text {...WEB_H1_PROPS} style={{ color: COLORS.textPrimary, fontSize: clamp(14, screenWidth * 0.016, 20), fontWeight: '700' }}>
                 {t('roundOf', lang)} {currentRound} / {wdRounds}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
@@ -5521,7 +5320,7 @@ export default function App() {
                 style={[styles.controlButtonSmall, styles.btnSecondary, { flex: 1, paddingVertical: 10 }]}
                 onPress={handleOpenDropoutModal}
               >
-                <Text style={[styles.controlButtonTextSmall, { fontSize: wdButtonFont, color: COLORS.accentAlert }]} numberOfLines={1}>{t('dropout', lang)}</Text>
+                <Text style={[styles.controlButtonTextSmall, { fontSize: wdButtonFont, color: COLORS.accentAlertText }]} numberOfLines={1}>{t('dropout', lang)}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -5558,10 +5357,10 @@ export default function App() {
 
       return (
         <SafeAreaView style={styles.safeArea}>
-          <View style={styles.workTimerScreen}>
+          <View {...WEB_MAIN_PROPS} style={styles.workTimerScreen}>
             <View style={styles.workTimerHeader}>
               <View style={[styles.controlPanelAccent, { backgroundColor: workTimerAccent }]} />
-              <Text style={[styles.workTimerRoundTitle, { color: COLORS.textPrimary }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
+              <Text {...WEB_H1_PROPS} style={[styles.workTimerRoundTitle, { color: COLORS.textPrimary }]}>{t('roundOf', lang)} {currentRound} / {roundsTotal}</Text>
             </View>
 
             <View style={styles.workTimerHeroWrap}>
@@ -5680,7 +5479,7 @@ export default function App() {
                   style={[
                     styles.controlButtonTextSmall,
                     styles.workTimerActionText,
-                    { fontSize: bottomBarMetrics.wrap ? 17 : workTimerButtonFont, lineHeight: Math.round((bottomBarMetrics.wrap ? 17 : workTimerButtonFont) * 1.08), color: COLORS.accentAlert },
+                    { fontSize: bottomBarMetrics.wrap ? 17 : workTimerButtonFont, lineHeight: Math.round((bottomBarMetrics.wrap ? 17 : workTimerButtonFont) * 1.08), color: COLORS.accentAlertText },
                   ]}
                   numberOfLines={1}
                 >
@@ -5762,408 +5561,25 @@ export default function App() {
     const pairSectionGap = clamp(8, screenWidth * 0.01, 16);
     const pairSectionPadding = clamp(10, screenWidth * 0.012, 18);
     const pairCellPadding = clamp(4, screenWidth * 0.0038, 6);
-    const pairHeaderHeight = clamp(30, screenHeight * 0.04, 40);
     const phonePairCardHeight = clamp(116, Math.min(screenWidth * 0.34, screenHeight * 0.22), 156);
-    const phoneMixedCardHeight = clamp(98, Math.min(screenWidth * 0.26, screenHeight * 0.18), 126);
-    const measuredPairsMainWidth = pairsMainLayout.width > 0 ? pairsMainLayout.width : screenWidth;
-    const measuredPairsMainHeight = pairsMainLayout.height > 0
+    const measuredPairsMainWidth = !isPhonePairsView && pairsMainLayout.width > 0
+      ? Math.min(pairsMainLayout.width, screenWidth)
+      : screenWidth;
+    const measuredPairsMainHeight = !isPhonePairsView && pairsMainLayout.height > 0
       ? pairsMainLayout.height
       : Math.max(260, screenHeight - topBarMetrics.estimatedHeight - bottomBarMetrics.estimatedHeight - 28);
     const pairContentWidth = Math.max(260, measuredPairsMainWidth - pairOuterPadding * 2);
     const pairContentHeight = Math.max(220, measuredPairsMainHeight - pairOuterPadding * 2);
-    const totalSplitPairs = Math.max(1, kidsPairs.length + adultsPairs.length);
-
-    const restingBadgeColumns = Math.max(1, Math.floor(pairContentWidth / 210));
-    const restingBadgeRows = currentResting.length > 0
-      ? Math.ceil(currentResting.length / restingBadgeColumns)
-      : 0;
-    const restingSectionHeight = currentResting.length > 0
-      ? Math.max(
-          74,
-          pairSectionPadding * 2 +
-            24 +
-            restingBadgeRows * 42 +
-            Math.max(0, restingBadgeRows - 1) * 8
-        )
-      : 0;
-    const restingPanelHeight = currentResting.length > 0 ? restingSectionHeight + pairHeaderHeight : 0;
-
-    const mixedCardHeight = isPhonePairsView
-      ? clamp(98, screenHeight * 0.12, 124)
-      : clamp(58, screenHeight * 0.07, 86);
-    const mixedListCardHeight = isPhonePairsView
-      ? phoneMixedCardHeight
-      : Math.max(64, mixedCardHeight);
-    const mixedRows = mixedPairs.length;
-    const mixedSectionHeight = mixedPairs.length > 0
-      ? Math.max(
-          64,
-          pairSectionPadding * 2 +
-            mixedRows * (mixedListCardHeight + pairCellPadding * 2) +
-            Math.max(0, mixedRows - 1) * pairCellPadding * 2
-        )
-      : 0;
-    const mixedPanelHeight = mixedPairs.length > 0 ? mixedSectionHeight + pairHeaderHeight : 0;
-
-    // On tablet grid view, place MIESZANE + ODPOCZYWA inside a side column
-    // to give the main pair grid the full vertical space.
-    // When both KID and ADULT exist: embed in KID column.
-    // When only ADULT exists but mixed pairs exist: create a side column for mixed.
-    const embedMixedInSide = !isPhonePairsView && hasBothSections && mixedPairs.length > 0;
-    const embedRestingInSide = !isPhonePairsView && hasBothSections && currentResting.length > 0 && mixedPairs.length > 0;
-    const embedMixedAsColumn = !isPhonePairsView && !hasBothSections && mixedPairs.length > 0
-      && (hasKidSection || hasAdultSection);
-    const embedRestingAsColumn = !isPhonePairsView && !hasBothSections && currentResting.length > 0
-      && (hasKidSection || hasAdultSection) && embedMixedAsColumn;
-    const anyEmbedMixed = embedMixedInSide || embedMixedAsColumn;
-    const anyEmbedResting = embedRestingInSide || embedRestingAsColumn;
-
-    const pairBottomSectionsGap =
-      (mixedPairs.length > 0 && !anyEmbedMixed ? pairSectionGap : 0) +
-      (currentResting.length > 0 && !anyEmbedResting ? pairSectionGap : 0);
-    const splitAreaHeight = isPhonePairsView
-      ? 0
-      : Math.max(160, pairContentHeight
-        - (anyEmbedMixed ? 0 : mixedPanelHeight)
-        - (anyEmbedResting ? 0 : restingPanelHeight)
-        - pairBottomSectionsGap);
-    // Side column width for embed-as-column layout (mixed pairs beside main grid)
-    const mixedSideColumnWidth = embedMixedAsColumn ? clamp(220, pairContentWidth * 0.24, 320) : 0;
-    const splitAreaWidth = hasBothSections
-      ? Math.max(260, pairContentWidth - pairSectionGap)
-      : embedMixedAsColumn
-        ? Math.max(260, pairContentWidth - mixedSideColumnWidth - pairSectionGap)
-        : pairContentWidth;
     const phoneSectionWidth = Math.max(240, pairContentWidth);
-    const kidsWidthRatio = hasBothSections
-      ? clamp(embedMixedInSide ? 0.28 : 0.22, kidsPairs.length / totalSplitPairs, kidsPairs.length >= 5 ? 0.42 : 0.34)
-      : 1;
-    const kidsPreferredWidth = hasBothSections
-      ? clamp(240, splitAreaWidth * kidsWidthRatio, kidsPairs.length >= 5 ? 480 : 360)
-      : splitAreaWidth;
-    const kidsSectionWidth = hasKidSection
-      ? (hasBothSections ? kidsPreferredWidth : splitAreaWidth)
-      : 0;
-    const adultsSectionWidth = hasAdultSection
-      ? (hasBothSections ? Math.max(280, splitAreaWidth - kidsSectionWidth) : splitAreaWidth)
-      : 0;
-    const sectionBodyHeight = isPhonePairsView
-      ? 0
-      : Math.max(110, splitAreaHeight - pairSectionPadding * 2 - pairHeaderHeight);
-    // Kids grid gets less height when mixed/resting are embedded in the kid column
-    const embeddedMixedHeight = embedMixedInSide ? mixedPanelHeight + pairSectionGap : 0;
-    const embeddedRestingHeight = embedRestingInSide ? restingPanelHeight + pairSectionGap : 0;
-    const kidsSectionBodyHeight = isPhonePairsView
-      ? 0
-      : Math.max(80, sectionBodyHeight - embeddedMixedHeight - embeddedRestingHeight);
-    const kidsBodyWidth = isPhonePairsView
-      ? Math.max(220, phoneSectionWidth - pairSectionPadding * 2)
-      : Math.max(180, kidsSectionWidth - pairSectionPadding * 2);
-    const adultsBodyWidth = isPhonePairsView
-      ? Math.max(220, phoneSectionWidth - pairSectionPadding * 2)
-      : Math.max(220, adultsSectionWidth - pairSectionPadding * 2);
-    const sparringGridMinCardHeight = screenWidth >= 1000 ? 36 : 68;
-    const _kidsGridSpec = getBestPairGridSpec({
-      count: kidsPairs.length,
-      sectionWidth: kidsBodyWidth,
-      sectionHeight: kidsSectionBodyHeight,
-      cellPadding: pairCellPadding,
-      minCardWidth: isPhonePairsView ? kidsBodyWidth : 180,
-      minCardHeight: isPhonePairsView ? phonePairCardHeight : sparringGridMinCardHeight,
-      preferredCardWidth: isPhonePairsView ? kidsBodyWidth : 240,
-      maxCols: isPhonePairsView ? 1 : Math.min(kidsPairs.length || 1, 2),
-      allowScroll: isPhonePairsView,
-    });
-    const _adultsGridSpec = getBestPairGridSpec({
-      count: adultsPairs.length,
-      sectionWidth: adultsBodyWidth,
-      sectionHeight: sectionBodyHeight,
-      cellPadding: pairCellPadding,
-      minCardWidth: isPhonePairsView ? adultsBodyWidth : 180,
-      minCardHeight: isPhonePairsView ? phonePairCardHeight : sparringGridMinCardHeight,
-      preferredCardWidth: isPhonePairsView ? adultsBodyWidth : 300,
-      maxCols: isPhonePairsView
-        ? 1
-        : Math.min(
-            adultsPairs.length || 1,
-            adultsBodyWidth >= 600 ? 4 : adultsBodyWidth >= 400 ? 3 : 2,
-          ),
-      allowScroll: isPhonePairsView,
-    });
-    const mixedBodyWidth = Math.max(220, pairContentWidth - pairSectionPadding * 2);
     const stackTimerTopBar = isPhonePairsView && screenWidth < 560;
-    const _kidsSectionStyle = hasBothSections
-      ? {
-          flexBasis: kidsSectionWidth,
-          width: kidsSectionWidth,
-          maxWidth: kidsSectionWidth,
-          flexGrow: 0,
-          flexShrink: screenWidth >= 1000 ? 1 : 0,
-        }
-      : { flex: 1 };
-    const _adultsSectionStyle = hasBothSections
-      ? {
-          flexBasis: adultsSectionWidth,
-          width: adultsSectionWidth,
-          maxWidth: adultsSectionWidth,
-          flexGrow: 0,
-          flexShrink: screenWidth >= 1000 ? 1 : 0,
-        }
-      : { flex: 1 };
-
-    const renderPairCard = (
-      match: Match,
-      cardWidth: number,
-      cardHeight: number,
-      layout: 'stacked' | 'row' | 'auto',
-    ) => {
-      return (
-        <ResponsiveTriadPrepCard
-          leftRole="[A]"
-          leftName={match.p1.id}
-          leftRoleColor={COLORS.accentMain}
-          leftNameColor={getGearColor(match.p1.gear)}
-          rightRole="[B]"
-          rightName={match.p2.id}
-          rightRoleColor={COLORS.accentCool}
-          rightNameColor={getGearColor(match.p2.gear)}
-          cardWidth={cardWidth}
-          cardHeight={layout === 'row' ? Math.max(cardHeight, 108) : cardHeight}
-          reserveRestSpace={false}
-          showRoles={false}
-        />
-      );
-    };
-
-    const renderMixedPairCard = (
-      match: Match,
-      cardWidth: number,
-      cardHeight: number,
-    ) => (
-      <ResponsiveMixedPairCard
-        leftName={match.p1.id}
-        rightName={match.p2.id}
-        leftColor={getGearColor(match.p1.gear)}
-        rightColor={getGearColor(match.p2.gear)}
-        cardWidth={cardWidth}
-        cardHeight={cardHeight}
-      />
-    );
-
-    const renderPairCells = (
-      matches: Match[],
-      spec: PairGridSpec,
-      keyPrefix: string,
-      layout: 'stacked' | 'row' | 'auto',
-    ) => {
-      return matches.map((match: Match, index: number) => {
-        const cellWidth = `${100 / Math.max(1, spec.cols)}%`;
-        const cellHeight = `${100 / Math.max(1, spec.rows)}%`;
-        const lastRowOffset = getCenteredLastRowOffset(index, matches.length, Math.max(1, spec.cols));
-
-        return (
-          <View
-            key={`${keyPrefix}-${match.p1.id}-${match.p2.id}-${index}`}
-            style={{
-              width: isPhonePairsView ? '100%' : cellWidth as any,
-              height: isPhonePairsView ? (spec.cardHeight + pairCellPadding * 2) : cellHeight as any,
-              padding: pairCellPadding,
-              marginLeft: !isPhonePairsView && lastRowOffset ? `${lastRowOffset}%` as any : 0,
-            }}
-          >
-            {renderPairCard(match, spec.cardWidth, spec.cardHeight, layout)}
-          </View>
-        );
-      });
-    };
-    const renderPhonePairList = (
-      matches: Match[],
-      keyPrefix: string,
-      layout: 'stacked' | 'row',
-      cardHeight: number,
-    ) => (
-      <View style={styles.timerPairPhoneList}>
-        {matches.map((match: Match, index: number) => (
-          <View
-            key={`${keyPrefix}-phone-${match.p1.id}-${match.p2.id}-${index}`}
-            style={{
-              width: '100%',
-              paddingVertical: pairCellPadding,
-            }}
-          >
-            <View style={{ width: '100%', height: cardHeight }}>
-              {renderPairCard(
-                match,
-                Math.max(220, phoneSectionWidth - pairSectionPadding * 2 - pairCellPadding * 2),
-                cardHeight,
-                layout,
-              )}
-            </View>
-          </View>
-        ))}
-      </View>
-    );
-    const _renderMixedPairList = (
-      matches: Match[],
-      keyPrefix: string,
-      cardHeight: number,
-    ) => (
-      <View style={styles.timerPairPhoneList}>
-        {matches.map((match: Match, index: number) => (
-          <View
-            key={`${keyPrefix}-mixed-${match.p1.id}-${match.p2.id}-${index}`}
-            style={{
-              width: '100%',
-              paddingVertical: pairCellPadding,
-            }}
-          >
-            <View style={{ width: '100%', height: cardHeight }}>
-              {renderMixedPairCard(
-                match,
-                Math.max(220, mixedBodyWidth - pairCellPadding * 2),
-                cardHeight,
-              )}
-            </View>
-          </View>
-        ))}
-      </View>
-    );
-    const _renderMatchSection = (
-      title: string,
-      color: string,
-      matches: Match[],
-      spec: PairGridSpec,
-      sectionStyle: any,
-      keyPrefix: string,
-      useFixedHeight: boolean = true,
-    ) => (
-      <View
-        style={[
-          styles.sideSection,
-          isPhonePairsView ? styles.sideSectionStacked : sectionStyle,
-          {
-            paddingHorizontal: pairSectionPadding,
-            paddingTop: pairSectionPadding,
-            paddingBottom: pairSectionPadding,
-          },
-          !isPhonePairsView && useFixedHeight && (screenWidth >= 1000 ? {} : { height: splitAreaHeight }),
-        ]}
-        >
-          <View style={[styles.matchSectionAccent, { backgroundColor: color }]} />
-          <View style={[styles.matchSectionHeader, { minHeight: pairHeaderHeight }]}>
-            <Text style={[styles.matchSectionTitle, { color }]}>{title}</Text>
-          </View>
-          {isPhonePairsView ? (
-            renderPhonePairList(matches, keyPrefix, 'stacked', phonePairCardHeight)
-          ) : (
-            <View
-              style={[
-                styles.gridWrap,
-                styles.gridWrapNoScroll,
-                {
-                  flex: 1,
-                  marginHorizontal: -pairCellPadding,
-                  marginBottom: -pairCellPadding,
-                },
-              ]}
-            >
-              {renderPairCells(matches, spec, keyPrefix, 'stacked')}
-            </View>
-          )}
-      </View>
-    );
-
-    const _renderInlineMixedSection = () => {
-      // Use the side column width appropriate for the layout context
-      const inlineMixedCardWidth = embedMixedAsColumn
-        ? Math.max(160, mixedSideColumnWidth - pairSectionPadding * 2 - pairCellPadding * 2)
-        : Math.max(180, kidsBodyWidth - pairCellPadding * 2);
-      const inlineMixedCardHeight = embedMixedAsColumn
-        ? clamp(68, mixedSideColumnWidth * 0.36, 100)
-        : mixedListCardHeight;
-      return (
-      <View
-        style={[
-          styles.sideSection,
-          styles.pairMetaSection,
-          {
-            marginTop: embedMixedAsColumn ? 0 : pairSectionGap,
-            paddingHorizontal: pairSectionPadding,
-            paddingTop: pairSectionPadding,
-            paddingBottom: pairSectionPadding,
-          },
-        ]}
-      >
-        <View style={[styles.matchSectionAccent, { backgroundColor: COLORS.accentMain }]} />
-        <View style={[styles.matchSectionHeader, { minHeight: pairHeaderHeight }]}>
-          <Text style={[styles.matchSectionTitle, { color: COLORS.accentMain }]}>{t('mixedSection', lang)}</Text>
-        </View>
-        <View style={{ marginHorizontal: -pairCellPadding }}>
-          {mixedPairs.map((match: Match, index: number) => (
-            <View key={`mixed-inline-${match.p1.id}-${match.p2.id}-${index}`} style={{ paddingVertical: pairCellPadding }}>
-              <View style={{ height: inlineMixedCardHeight }}>
-                {embedMixedAsColumn ? (
-                  <ResponsiveTriadPrepCard
-                    leftRole="[A]"
-                    leftName={match.p1.id}
-                    leftRoleColor={COLORS.accentMain}
-                    leftNameColor={getGearColor(match.p1.gear)}
-                    rightRole="[B]"
-                    rightName={match.p2.id}
-                    rightRoleColor={COLORS.accentCool}
-                    rightNameColor={getGearColor(match.p2.gear)}
-                    cardWidth={inlineMixedCardWidth}
-                    cardHeight={inlineMixedCardHeight}
-                    reserveRestSpace={false}
-                    showRoles={false}
-                  />
-                ) : (
-                  renderMixedPairCard(match, inlineMixedCardWidth, inlineMixedCardHeight)
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-      );
-    };
-
-    const _renderInlineRestingSection = () => (
-      <View
-        style={[
-          styles.sideSection,
-          styles.pairMetaSection,
-          {
-            marginTop: pairSectionGap,
-            paddingHorizontal: pairSectionPadding,
-            paddingTop: pairSectionPadding,
-            paddingBottom: pairSectionPadding,
-          },
-        ]}
-      >
-        <View style={[styles.matchSectionAccent, { backgroundColor: COLORS.accentAlert }]} />
-        <View style={[styles.matchSectionHeader, { minHeight: pairHeaderHeight }]}>
-          <Text style={[styles.matchSectionTitle, { color: COLORS.accentAlert }]}>{t('restingSection', lang)}</Text>
-        </View>
-        <View style={[styles.restingWrapMath, { marginTop: 2 }]}>
-          {currentResting.map((playerObj) => (
-            <View key={playerObj.id} style={styles.restingBadge}>
-              <Text style={styles.restingPlayerTextMath} adjustsFontSizeToFit minimumFontScale={0.55} numberOfLines={1}>
-                {playerObj.id}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    );
 
     // === UNIFIED PAIRS BLOCK ===
     // Single grid containing all pairs (kids + adults + mixed) sorted by category.
     // Per-pair color coding: KID GI / KID NO-GI / ADULT GI / ADULT NO-GI; mixed = gradient.
     // Legend lives in the topbar (next to RUNDA), resting list inline next to PRZYGOTOWANIE.
-    const sparingPairLegendItems = getPairLegendItems(currentMatches);
+    const sparingPairLegendItems = currentMatchLegendItems;
     const sparingRestingInline = formatRestingInline(currentResting, lang);
-    const sortedSparingPairs = [...currentMatches].sort((a, b) => getPairSortKey(a) - getPairSortKey(b));
+    const sortedSparingPairs = sortedCurrentMatches;
 
     const renderUnifiedPairCard = (match: Match, cardWidth: number, cardHeight: number) => {
       const colors = getPairCardColors(match);
@@ -6186,7 +5602,13 @@ export default function App() {
     };
 
     const sparingUnifiedBlock = (() => {
-      if (sortedSparingPairs.length === 0) return null;
+      if (sortedSparingPairs.length === 0) {
+        return (
+          <View style={[styles.sideSection, styles.emptyPairsSection, { padding: pairSectionPadding }]}>
+            <Text style={styles.emptyPairsText}>{t('notEnoughActivePlayers', lang)}</Text>
+          </View>
+        );
+      }
 
       if (isPhonePairsView) {
         const phoneCardW = Math.max(220, phoneSectionWidth - pairSectionPadding * 2 - pairCellPadding * 2);
@@ -6273,6 +5695,7 @@ export default function App() {
         ]}
       >
         <TouchableOpacity
+          accessibilityRole="button"
           style={[
             styles.controlButtonSmall,
             {
@@ -6281,7 +5704,7 @@ export default function App() {
               minWidth: bottomBarMetrics.buttonMinWidth,
               marginHorizontal: bottomBarMetrics.gap / 2,
               marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0,
-              flexBasis: bottomBarMetrics.wrap ? '47%' : undefined,
+              flexBasis: bottomBarMetrics.wrap ? '46%' : undefined,
               flexGrow: bottomBarMetrics.wrap ? 1 : 0,
             },
             isActive ? styles.btnStandard : styles.btnImportant,
@@ -6294,11 +5717,15 @@ export default function App() {
               { fontSize: bottomBarMetrics.buttonFont },
               isActive ? { color: COLORS.textPrimary } : { color: COLORS.bgMain },
             ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
           >
             {isActive ? t('pause', lang) : t('resume', lang)}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
           style={[
             styles.controlButtonSmall,
             {
@@ -6307,7 +5734,7 @@ export default function App() {
               minWidth: bottomBarMetrics.buttonMinWidth,
               marginHorizontal: bottomBarMetrics.gap / 2,
               marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0,
-              flexBasis: bottomBarMetrics.wrap ? '47%' : undefined,
+              flexBasis: bottomBarMetrics.wrap ? '46%' : undefined,
               flexGrow: bottomBarMetrics.wrap ? 1 : 0,
             },
             styles.btnSecondary,
@@ -6317,13 +5744,17 @@ export default function App() {
           <Text
             style={[
               styles.controlButtonTextSmall,
-              { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlert },
+              { fontSize: bottomBarMetrics.buttonFont, color: COLORS.accentAlertText },
             ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
           >
             {t('dropout', lang)}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
           style={[
             styles.controlButtonSmall,
             {
@@ -6332,20 +5763,21 @@ export default function App() {
               minWidth: bottomBarMetrics.buttonMinWidth,
               marginHorizontal: bottomBarMetrics.gap / 2,
               marginVertical: bottomBarMetrics.wrap ? bottomBarMetrics.gap / 2 : 0,
-              flexBasis: bottomBarMetrics.wrap ? '47%' : undefined,
+              flexBasis: bottomBarMetrics.wrap ? '96%' : undefined,
               flexGrow: bottomBarMetrics.wrap ? 1 : 0,
             },
             styles.btnStop,
           ]}
           onPress={handleStopTraining}
         >
-          <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]}>{t('endTraining', lang)}</Text>
+          <Text style={[styles.controlButtonTextSmall, { fontSize: bottomBarMetrics.buttonFont }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t('endTraining', lang)}</Text>
         </TouchableOpacity>
       </View>
     );
 
     return (
       <SafeAreaView style={styles.safeArea}>
+        <View {...WEB_MAIN_PROPS} style={{ flex: 1 }}>
         <View
           style={[
             styles.topBar,
@@ -6366,10 +5798,10 @@ export default function App() {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {isPrep && !isPhonePairsView && <Image source={APP_LOGOS[lang]} style={{ width: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
+              {isPrep && !isPhonePairsView && <Image accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round((topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8) * LOGO_ASPECT_RATIOS[lang]), height: Math.round(topBarMetrics.timerFont + topBarMetrics.timerPaddingVertical * 1.4 + 8), borderRadius: 12 }} resizeMode="contain" />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
-                  <Text style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {displayRound} / {roundsTotal}</Text>
+                  <Text {...WEB_H1_PROPS} style={[styles.topBarRound, { fontSize: topBarMetrics.roundFont }]}>{t('roundOf', lang)} {displayRound} / {roundsTotal}</Text>
                   {isPrep && sparingPairLegendItems.length > 0 && (
                     <PairCategoryLegend items={sparingPairLegendItems} fontSize={Math.max(10, topBarMetrics.roundFont * 0.55)} compact lang={lang} />
                   )}
@@ -6389,7 +5821,7 @@ export default function App() {
                   {sparingRestingInline.length > 0 && (
                     <Text
                       style={{
-                        color: COLORS.accentAlert,
+                        color: COLORS.accentAlertText,
                         fontSize: Math.max(10, topBarMetrics.phaseFont * 0.62),
                         fontWeight: '800',
                         letterSpacing: 0.5,
@@ -6430,6 +5862,7 @@ export default function App() {
 
         {isPhonePairsView ? (
           <ScrollView
+            {...(Platform.OS === 'web' ? ({ tabIndex: 0, 'aria-label': t('roundOf', lang) } as any) : {})}
             style={styles.timerScroll}
             contentContainerStyle={[
               styles.timerScrollContent,
@@ -6461,6 +5894,7 @@ export default function App() {
         )}
 
         {timerActionBar}
+        </View>
         {dropoutModal}
       </SafeAreaView>
     );
@@ -6472,6 +5906,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
+        {...WEB_MAIN_PROPS}
         ref={settingsScrollRef}
         style={styles.settingsScroll}
         contentContainerStyle={styles.container}
@@ -6567,6 +6002,8 @@ export default function App() {
                                       </View>
                                     </View>
                                     <TouchableOpacity
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`${t('delete', lang)} ${p.id}`}
                                       style={[styles.rosterCardDeleteBtn, isCompactSettingsUI && styles.rosterCardDeleteBtnCompact]}
                                       onPress={(e) => {
                                         e.stopPropagation();
@@ -6686,6 +6123,8 @@ export default function App() {
                               </View>
                             </View>
                             <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t('delete', lang)} ${p.id}`}
                               style={[styles.rosterCardDeleteBtn, isCompactSettingsUI && styles.rosterCardDeleteBtnCompact]}
                               onPress={(e) => {
                                 e.stopPropagation();
@@ -6732,10 +6171,10 @@ export default function App() {
           </View>
         )}
 
-        <Modal visible={isAboutModalVisible} transparent={true} animationType="fade" onRequestClose={() => setIsAboutModalVisible(false)}>
+        <Modal visible={isAboutModalVisible} transparent={true} animationType="fade" accessibilityViewIsModal onRequestClose={() => setIsAboutModalVisible(false)}>
           <View style={styles.modalOverlay}>
             <View style={[styles.modalContent, { maxWidth: 420, width: '88%' }]}>
-              <Image source={APP_LOGOS[lang]} style={{ width: 100, height: 100, borderRadius: 20, marginBottom: 16 }} resizeMode="contain" />
+              <Image accessibilityRole="image" accessibilityLabel={t('logoAlt', lang)} source={APP_LOGOS[lang]} style={{ width: Math.round(100 * LOGO_ASPECT_RATIOS[lang]), height: 100, borderRadius: 20, marginBottom: 16 }} resizeMode="contain" />
               <Text style={[styles.modalTitle, { marginBottom: 4 }]}>Z NIM NIE ROBIĘ</Text>
               <Text style={{ color: COLORS.textMuted, fontSize: 15, fontWeight: '700', marginBottom: 20 }}>{t('aboutVersion', lang)}</Text>
 
@@ -6760,6 +6199,20 @@ export default function App() {
 
                 <TouchableOpacity
                   accessibilityRole="link"
+                  {...WEB_PRIVACY_LINK_PROPS}
+                  style={styles.aboutLinkRow}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') {
+                      Linking.openURL('https://znimnierobie.pl/privacy/').catch(() => {});
+                    }
+                  }}
+                >
+                  <Text style={styles.aboutLinkIcon}>🔒</Text>
+                  <Text style={styles.aboutLinkText}>{t('privacyLabel', lang)}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  accessibilityRole="link"
                   style={styles.aboutLinkRow}
                   onPress={() => Linking.openURL('https://www.mantoshop.pl/').catch(() => {})}
                 >
@@ -6779,7 +6232,7 @@ export default function App() {
           </View>
         </Modal>
 
-        <Modal visible={isVipModalVisible} transparent={true} animationType="slide" onRequestClose={() => setIsVipModalVisible(false)}>
+        <Modal visible={isVipModalVisible} transparent={true} animationType="slide" accessibilityViewIsModal onRequestClose={() => setIsVipModalVisible(false)}>
           <View style={styles.modalOverlay}>
             <View style={[styles.modalContent, { width: '90%', maxWidth: 560 }]}>
               <Text style={[styles.modalTitle, isCompactModalLayout && { fontSize: 22, marginBottom: 14 }]}>{t('vipModalTitle', lang)}</Text>
@@ -6807,7 +6260,7 @@ export default function App() {
         </Modal>
       </ScrollView>
 
-      <Modal visible={isDevMetricsVisible} transparent={true} animationType="fade" onRequestClose={() => setIsDevMetricsVisible(false)}>
+      <Modal visible={isDevMetricsVisible} transparent={true} animationType="fade" accessibilityViewIsModal onRequestClose={() => setIsDevMetricsVisible(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.96)', padding: 12, paddingTop: 16 }}>
           <Text style={{ color: COLORS.accentMain, fontSize: 16, fontWeight: '900', textAlign: 'center', marginBottom: 8, letterSpacing: 1 }}>{t('devMetricsTitle', lang)}</Text>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, ...(screenWidth >= 700 ? { alignContent: 'center', flexGrow: 1 } : {}) }}>
@@ -6838,11 +6291,11 @@ export default function App() {
         </View>
       </Modal>
     {clubDBModal}
-    <Modal visible={isStatsModalVisible} transparent={false} animationType="slide" onRequestClose={() => setIsStatsModalVisible(false)}>
+    <Modal visible={isStatsModalVisible} transparent={false} animationType="slide" accessibilityViewIsModal onRequestClose={() => setIsStatsModalVisible(false)}>
       <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bgMain }}>
         <View style={styles.statsHeader}>
           <Text style={styles.statsTitle}>{t('statsTitle', lang)}</Text>
-          <TouchableOpacity style={styles.statsCloseBtn} onPress={() => setIsStatsModalVisible(false)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close', lang)} style={styles.statsCloseBtn} onPress={() => setIsStatsModalVisible(false)}>
             <Text style={styles.statsCloseBtnText}>{'\u2715'}</Text>
           </TouchableOpacity>
         </View>
@@ -6878,7 +6331,7 @@ export default function App() {
                 const dateStr = `${d.getDate().toString().padStart(2, '0')}.${(d.getMonth() + 1).toString().padStart(2, '0')}.${d.getFullYear()}`;
                 const timeStr = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
                 const modeLabel = s.mode === 'SPARING' ? t('modeSparring', lang) : s.mode === 'ZADANIOWKI' ? t('modeZadaniowki', lang) : t('modeDrille', lang);
-                return (<View key={s.id} style={styles.statsSessionCard}><View style={styles.statsSessionHeader}><View><Text style={styles.statsSessionDate}>{dateStr} · {timeStr}</Text><Text style={styles.statsSessionMode}>{modeLabel}</Text></View><TouchableOpacity style={styles.statsSessionDeleteBtn} onPress={() => handleDeleteTrainingSession(s.id)}><Text style={styles.statsSessionDeleteText}>🗑</Text></TouchableOpacity></View><View style={styles.statsSessionChips}><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.players.length} {t('statsPlayers', lang)}</Text></View><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.rounds} {t('statsRounds', lang)}</Text></View><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.roundTimeMin} {t('statsMinPerRound', lang)}</Text></View></View>{s.pairs.length > 0 && (<View style={styles.statsSessionPairs}>{s.pairs.map((roundPairs, ri) => (<View key={ri} style={{ marginBottom: 6 }}><Text style={styles.statsRoundLabel}>{t('statsRound', lang)} {ri + 1}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{roundPairs.map((pair, pi) => (<View key={pi} style={styles.statsPairBadge}><Text style={styles.statsPairText}>{pair.p1} vs {pair.p2}</Text></View>))}</View></View>))}</View>)}</View>);
+                return (<View key={s.id} style={styles.statsSessionCard}><View style={styles.statsSessionHeader}><View><Text style={styles.statsSessionDate}>{dateStr} · {timeStr}</Text><Text style={styles.statsSessionMode}>{modeLabel}</Text></View><TouchableOpacity accessibilityRole="button" accessibilityLabel={`${t('delete', lang)} ${dateStr}`} style={styles.statsSessionDeleteBtn} onPress={() => handleDeleteTrainingSession(s.id)}><Text style={styles.statsSessionDeleteText}>🗑</Text></TouchableOpacity></View><View style={styles.statsSessionChips}><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.players.length} {t('statsPlayers', lang)}</Text></View><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.rounds} {t('statsRounds', lang)}</Text></View><View style={styles.statsChip}><Text style={styles.statsChipText}>{s.roundTimeMin} {t('statsMinPerRound', lang)}</Text></View></View>{s.pairs.length > 0 && (<View style={styles.statsSessionPairs}>{s.pairs.map((roundPairs, ri) => (<View key={ri} style={{ marginBottom: 6 }}><Text style={styles.statsRoundLabel}>{t('statsRound', lang)} {ri + 1}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{roundPairs.map((pair, pi) => (<View key={pi} style={styles.statsPairBadge}><Text style={styles.statsPairText}>{pair.p1} vs {pair.p2}</Text></View>))}</View></View>))}</View>)}</View>);
               });
             }
             if (statsTab === 'FREKWENCJA') {
@@ -6992,6 +6445,7 @@ const styles = StyleSheet.create({
   optionGroupLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '500', letterSpacing: 1.4, marginBottom: 10, textTransform: 'uppercase', opacity: 0.7 },
   
   inputText: {
+    minHeight: 46,
     backgroundColor: COLORS.bgPanel2,
     color: COLORS.textPrimary,
     fontSize: 16,
@@ -7001,11 +6455,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 0,
   },
-  inputTextCompact: { fontSize: 15, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10 },
+  inputTextCompact: { minHeight: 44, fontSize: 15, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   
   suggestionsBox: { position: 'absolute', top: 60, left: 0, right: 0, backgroundColor: COLORS.bgPanel2, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderStrong, elevation: 5, overflow: 'hidden' },
   suggestionsBoxCompact: { top: 50 },
-  suggestionItem: { padding: 12, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft },
+  suggestionItem: { minHeight: 44, justifyContent: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft },
   suggestionName: { color: COLORS.accentMain, fontSize: 18, fontWeight: 'bold' },
   suggestionDetail: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
 
@@ -7021,7 +6475,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 0,
   },
-  toggleBtnCompact: { minHeight: 40, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10 },
+  toggleBtnCompact: { minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 10 },
   toggleText: { color: COLORS.textSecondary, fontWeight: '500', fontSize: 13, letterSpacing: 0.2 },
   toggleTextCompact: { fontSize: 12 },
 
@@ -7070,13 +6524,15 @@ const styles = StyleSheet.create({
   },
 
   addButton: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: COLORS.accentCool,
     paddingVertical: 16,
     borderRadius: 14,
     marginTop: 6,
     alignItems: 'center',
   },
-  addButtonCompact: { paddingVertical: 12, borderRadius: 12, marginTop: 2 },
+  addButtonCompact: { minHeight: 44, paddingVertical: 12, borderRadius: 12, marginTop: 2 },
   addButtonText: { color: COLORS.bgMain, fontWeight: '600', fontSize: 15, letterSpacing: 0.6 },
   addButtonTextCompact: { fontSize: 13.5, letterSpacing: 0.4 },
 
@@ -7098,6 +6554,7 @@ const styles = StyleSheet.create({
   timeCardLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '500', letterSpacing: 1.4, marginBottom: 10, textTransform: 'uppercase', opacity: 0.7 },
   timeCardLabelCompact: { fontSize: 9.5, marginBottom: 7 },
   timeCardInput: {
+    minHeight: 46,
     backgroundColor: COLORS.bgMain,
     color: COLORS.textPrimary,
     fontSize: 22,
@@ -7107,7 +6564,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 0,
   },
-  timeCardInputCompact: { fontSize: 18, paddingVertical: 7, borderRadius: 9 },
+  timeCardInputCompact: { minHeight: 44, fontSize: 18, paddingVertical: 8, borderRadius: 9 },
 
   rosterHeaderRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 },
   rosterHeaderRowCompact: { marginBottom: 8, gap: 6 },
@@ -7119,8 +6576,12 @@ const styles = StyleSheet.create({
   rosterFilterBarCompact: { marginBottom: 8 },
   rosterFilterScroll: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 },
   rosterFilterTag: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
@@ -7154,12 +6615,16 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
   rosterFilterClearBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderRadius: 6,
   },
   rosterFilterClearText: {
-    color: COLORS.accentAlert,
+    color: COLORS.accentAlertText,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -7235,8 +6700,8 @@ const styles = StyleSheet.create({
   rosterInfoChipTextCompact: { fontSize: 11 },
   rosterEditHint: { color: COLORS.textMuted, fontSize: 12, marginTop: 12, fontWeight: '600' },
   rosterEditHintCompact: { fontSize: 11, marginTop: 10 },
-  rosterCardDeleteBtn: { backgroundColor: COLORS.accentAlert, width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }, 
-  rosterCardDeleteBtnCompact: { width: 30, height: 30, borderRadius: 15 },
+  rosterCardDeleteBtn: { backgroundColor: COLORS.accentAlertBg, width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }, 
+  rosterCardDeleteBtnCompact: { width: 44, height: 44, borderRadius: 22 },
   rosterDeleteText: { color: COLORS.textPrimary, fontWeight: 'bold', fontSize: 16 },
   rosterEmptyState: {
     minHeight: 220,
@@ -7252,9 +6717,9 @@ const styles = StyleSheet.create({
   rosterEmptyTitle: { color: COLORS.textPrimary, fontSize: 24, fontWeight: '900', textAlign: 'center' },
   rosterEmptyText: { color: COLORS.textMuted, fontSize: 14, textAlign: 'center', marginTop: 10, lineHeight: 20, maxWidth: 440 },
 
-  clearMataBtn: { backgroundColor: COLORS.accentAlert, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
+  clearMataBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.accentAlertBg, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
   clearMataText: { color: COLORS.textPrimary, fontSize: 12, fontWeight: 'bold' },
-  clearMataBtnCompact: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 8 },
+  clearMataBtnCompact: { minHeight: 44, minWidth: 44, paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8 },
   clearMataTextCompact: { fontSize: 11 },
 
   optionsRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 6, gap: 10 },
@@ -7804,10 +7269,24 @@ const styles = StyleSheet.create({
   timerScroll: { flex: 1 },
   timerScrollContent: { flexGrow: 1, alignItems: 'stretch' },
   
+  emptyPairsSection: {
+    flex: 1,
+    minHeight: 180,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyPairsText: {
+    color: COLORS.textSecondary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+    maxWidth: 420,
+    lineHeight: 26,
+  },
   bottomButtonsBar: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'stretch',
     backgroundColor: COLORS.bgPanel,
     borderRadius: 24,
     borderWidth: 1,
@@ -7823,17 +7302,17 @@ const styles = StyleSheet.create({
   
   btnStandard: { backgroundColor: COLORS.bgMain, borderColor: COLORS.borderSoft },
   btnImportant: { backgroundColor: COLORS.accentMain, borderColor: COLORS.accentMain },
-  btnSecondary: { backgroundColor: COLORS.bgMain, borderColor: 'rgba(255, 77, 109, 0.45)' },
-  btnStop: { backgroundColor: COLORS.accentAlert, borderColor: COLORS.accentAlert },
+  btnSecondary: { backgroundColor: COLORS.bgMain, borderColor: 'rgba(255, 122, 147, 0.5)' },
+  btnStop: { backgroundColor: COLORS.accentAlertBg, borderColor: COLORS.accentAlertBg },
   
-  controlButtonSmall: { borderRadius: 18, alignItems: 'center', borderWidth: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
-  controlButtonTextSmall: { color: COLORS.textPrimary, fontWeight: '900' },
+  controlButtonSmall: { borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  controlButtonTextSmall: { color: COLORS.textPrimary, fontWeight: '900', textAlign: 'center' },
   
-  aboutButtonFixed: { position: 'absolute', bottom: 12, left: 12, backgroundColor: COLORS.bgPanel2, borderRadius: 999, borderWidth: 1, borderColor: COLORS.borderStrong, width: 38, height: 38, justifyContent: 'center', alignItems: 'center' },
-  aboutButtonInline: { alignSelf: 'flex-start', backgroundColor: COLORS.bgPanel2, borderRadius: 999, borderWidth: 1, borderColor: COLORS.borderStrong, width: 38, height: 38, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
+  aboutButtonFixed: { position: 'absolute', bottom: 12, left: 12, backgroundColor: COLORS.bgPanel2, borderRadius: 999, borderWidth: 1, borderColor: COLORS.borderStrong, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  aboutButtonInline: { alignSelf: 'flex-start', backgroundColor: COLORS.bgPanel2, borderRadius: 999, borderWidth: 1, borderColor: COLORS.borderStrong, width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   aboutButtonFixedText: { fontSize: 17, color: COLORS.textPrimary, includeFontPadding: false },
-  aboutLinkRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.bgPanel2, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderSoft, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  aboutLinkIcon: { fontSize: 18 },
+  aboutLinkRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.bgPanel2, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderSoft, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
+  aboutLinkIcon: { fontSize: 18, color: COLORS.textPrimary },
   aboutLinkText: { color: COLORS.accentCool, fontSize: 15, fontWeight: '700', flex: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(7,17,31,0.9)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
   modalContent: { width: '90%', maxWidth: 560, maxHeight: '84%', backgroundColor: COLORS.bgPanel, padding: 20, borderRadius: 20, borderWidth: 2, borderColor: COLORS.borderStrong, alignItems: 'center' },
@@ -7858,14 +7337,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(73, 198, 255, 0.12)',
     borderColor: 'rgba(73, 198, 255, 0.42)',
   },
-  dropoutPlayerInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 },
+  dropoutPlayerInfo: { minHeight: 44, flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 },
   dropoutDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.borderStrong, marginRight: 12, flexShrink: 0 },
   dropoutDotActive: { backgroundColor: COLORS.accentCool },
   dropoutPlayerName: { color: COLORS.textPrimary, fontSize: 22, fontWeight: '900', flexShrink: 1 },
   dropoutPlayerNameActive: { color: COLORS.accentCool },
   dropoutBadge: {
-    paddingVertical: 7,
-    paddingHorizontal: 11,
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.borderSoft,
@@ -7887,29 +7370,33 @@ const styles = StyleSheet.create({
   },
   dropoutModeRow: { flexDirection: 'row', gap: 6 },
   dropoutModePill: {
-    paddingVertical: 7,
-    paddingHorizontal: 11,
+    minHeight: 44,
+    minWidth: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.borderSoft,
     backgroundColor: 'rgba(255,255,255,0.04)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   dropoutModePillActiveFull: {
     backgroundColor: 'rgba(255, 77, 109, 0.18)',
-    borderColor: 'rgba(255, 77, 109, 0.55)',
+    borderColor: 'rgba(255, 122, 147, 0.55)',
   },
   dropoutModePillActiveOneRound: {
     backgroundColor: 'rgba(247, 183, 51, 0.18)',
     borderColor: 'rgba(247, 183, 51, 0.55)',
   },
-  dropoutModePillText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '800', letterSpacing: 0.4 },
+  dropoutModePillText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '800', letterSpacing: 0.4, textAlign: 'center' },
   dropoutActionsRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, width: '100%', marginTop: 16 },
   dropoutCancelButton: { marginTop: 0, flex: 1, minWidth: 0, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   dropoutConfirmButton: { flex: 1, minWidth: 0, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   dropoutConfirmButtonDisabled: { opacity: 0.45 },
   modalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', backgroundColor: COLORS.bgPanel2, padding: 15, borderRadius: 10, marginBottom: 10, borderWidth: 1, borderColor: COLORS.borderSoft },
   modalPlayerText: { color: COLORS.textPrimary, fontSize: 24, fontWeight: '900' },
-  removeButton: { backgroundColor: COLORS.accentAlert, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 14 },
+  removeButton: { backgroundColor: COLORS.accentAlertBg, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 14 },
   removeButtonText: { color: COLORS.textPrimary, fontSize: 18, fontWeight: '900' },
   closeModalButton: { backgroundColor: COLORS.borderSoft, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 14, marginTop: 20 },
   closeModalButtonText: { color: COLORS.textPrimary, fontSize: 18, fontWeight: '900' },
@@ -7938,9 +7425,9 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   clubDBDeleteBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 77, 109, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255, 77, 109, 0.35)',
@@ -7949,7 +7436,7 @@ const styles = StyleSheet.create({
   },
   clubDBDeleteBtnText: {
     fontSize: 14,
-    color: COLORS.accentAlert,
+    color: COLORS.accentAlertText,
   },
   clubDBButton: {
     backgroundColor: 'transparent',
@@ -7983,15 +7470,15 @@ const styles = StyleSheet.create({
   statsButtonText: { fontSize: 16, color: COLORS.textPrimary },
   statsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: COLORS.borderSoft },
   statsTitle: { color: COLORS.textPrimary, fontSize: 22, fontWeight: '900', letterSpacing: 0.5 },
-  statsCloseBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft },
+  statsCloseBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.bgPanel2, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft },
   statsCloseBtnText: { color: COLORS.textPrimary, fontSize: 18, fontWeight: '900' },
   statsTabBar: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, gap: 8 },
-  statsTab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: COLORS.bgPanel2, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft },
+  statsTab: { flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 10, borderRadius: 14, backgroundColor: COLORS.bgPanel2, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft },
   statsTabActive: { backgroundColor: 'rgba(73, 198, 255, 0.15)', borderColor: 'rgba(73, 198, 255, 0.5)' },
   statsTabText: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
   statsTabTextActive: { color: COLORS.accentCool },
   statsFilterBar: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 8 },
-  statsFilterBtn: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 999, backgroundColor: COLORS.bgPanel2, borderWidth: 1, borderColor: COLORS.borderSoft },
+  statsFilterBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: COLORS.bgPanel2, borderWidth: 1, borderColor: COLORS.borderSoft },
   statsFilterBtnActive: { backgroundColor: 'rgba(255, 193, 59, 0.15)', borderColor: 'rgba(255, 193, 59, 0.5)' },
   statsFilterText: { color: COLORS.textMuted, fontSize: 12, fontWeight: '700' },
   statsFilterTextActive: { color: COLORS.accentMain },
@@ -8003,8 +7490,8 @@ const styles = StyleSheet.create({
   statsSessionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
   statsSessionDate: { color: COLORS.textMuted, fontSize: 13, fontWeight: '700' },
   statsSessionMode: { color: COLORS.accentCool, fontSize: 18, fontWeight: '900', marginTop: 2 },
-  statsSessionDeleteBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,77,109,0.12)', justifyContent: 'center', alignItems: 'center' },
-  statsSessionDeleteText: { fontSize: 16 },
+  statsSessionDeleteBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255, 77, 109, 0.14)', borderWidth: 1, borderColor: 'rgba(255, 122, 147, 0.38)', justifyContent: 'center', alignItems: 'center' },
+  statsSessionDeleteText: { fontSize: 15, color: COLORS.accentAlertText },
   statsSessionChips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 10 },
   statsChip: { backgroundColor: COLORS.bgPanel2, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: COLORS.borderSoft },
   statsChipText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700' },
@@ -8023,7 +7510,7 @@ const styles = StyleSheet.create({
 
   // ── LANGUAGE PICKER ──
   langPickerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  langPickerTitle: { color: COLORS.textPrimary, fontSize: 36, fontWeight: '900', letterSpacing: 2, marginBottom: 8 },
+  langPickerTitle: { color: COLORS.textPrimary, fontSize: 36, fontWeight: '900', letterSpacing: 2, marginBottom: 8, textAlign: 'center' },
   langPickerDivider: { width: 60, height: 3, borderRadius: 2, backgroundColor: COLORS.accentCool, marginBottom: 36, opacity: 0.6 },
   langPickerOptions: { gap: 14, width: '100%', maxWidth: 380 },
   langPickerBtn: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, borderWidth: 1.5, paddingVertical: 16, paddingHorizontal: 20, gap: 16 },
@@ -8032,7 +7519,7 @@ const styles = StyleSheet.create({
   langPickerLabel: { color: COLORS.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 },
   langPickerArrow: { fontSize: 22, fontWeight: '900' },
   langSwitchRow: { flexDirection: 'row', gap: 6 },
-  langSwitchBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.bgPanel2, borderWidth: 1, borderColor: COLORS.borderStrong, justifyContent: 'center', alignItems: 'center', opacity: 0.92 },
+  langSwitchBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.bgPanel2, borderWidth: 1, borderColor: COLORS.borderStrong, justifyContent: 'center', alignItems: 'center', opacity: 0.92 },
   langSwitchBtnActive: { borderColor: COLORS.accentCool, opacity: 1, backgroundColor: 'rgba(73,198,255,0.12)' },
   langSwitchText: { fontSize: 11, fontWeight: '900', color: COLORS.textSecondary },
   langSwitchTextActive: { color: COLORS.accentCool },

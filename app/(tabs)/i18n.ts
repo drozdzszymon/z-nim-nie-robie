@@ -134,7 +134,7 @@ const translations = {
 
   // ── ABOUT MODAL ──
   aboutTitle: { PL: 'Z NIM NIE ROBIĘ', EN: 'Z NIM NIE ROBIĘ', PT: 'Z NIM NIE ROBIĘ' },
-  aboutVersion: { PL: 'Wersja 2.3', EN: 'Version 2.3', PT: 'Versão 2.3' },
+  aboutVersion: { PL: 'Wersja 2.4', EN: 'Version 2.4', PT: 'Versão 2.4' },
   aboutDescription: { PL: 'Narzędzie dla trenerów BJJ i grapplingu do układania par, pilnowania rund i rotacji na macie.', EN: 'Mat timer and pair matchmaker built for BJJ and grappling coaches.', PT: 'Cronômetro de tatame e formador de duplas para professores de BJJ e grappling.' },
 
   // ── VALIDATION MESSAGES ──
@@ -142,12 +142,13 @@ const translations = {
   errNoWeight: { PL: 'Wpisz wagę z przedziału od 10 do 300 kg.', EN: 'Enter a weight between 10 and 300 kg.', PT: 'Informe um peso entre 10 e 300 kg.' },
   errDuplicate: { PL: 'Zawodnik o tym pseudonimie jest już na macie.', EN: 'That nickname is already on the mat.', PT: 'Já existe um lutador com esse apelido no tatame.' },
   errMinPlayers: { PL: 'Dodaj co najmniej dwóch zawodników.', EN: 'Add at least two players first.', PT: 'Adicione pelo menos dois lutadores.' },
-  errRoundTime: { PL: 'Czas rundy musi być większy od zera.', EN: 'Round time must be greater than zero.', PT: 'O tempo da rodada precisa ser maior que zero.' },
-  errRoundsTotal: { PL: 'Liczba rund musi być większa od zera.', EN: 'Number of rounds must be greater than zero.', PT: 'O número de rodadas precisa ser maior que zero.' },
-  errPrepTime: { PL: 'Czas przygotowania musi być większy od zera.', EN: 'Prep time must be greater than zero.', PT: 'O tempo de preparação precisa ser maior que zero.' },
-  errRestTime: { PL: 'Czas przerwy musi być większy od zera.', EN: 'Rest time must be greater than zero.', PT: 'O tempo de descanso precisa ser maior que zero.' },
+  errRoundTime: { PL: 'Wpisz czas rundy z przedziału od 0,1 do 120 minut.', EN: 'Enter a round length between 0.1 and 120 minutes.', PT: 'Informe um tempo de rodada entre 0,1 e 120 minutos.' },
+  errRoundsTotal: { PL: 'Wpisz liczbę rund od 1 do 100.', EN: 'Enter between 1 and 100 rounds.', PT: 'Informe entre 1 e 100 rodadas.' },
+  errPrepTime: { PL: 'Wpisz czas przygotowania od 1 do 900 sekund.', EN: 'Enter prep time between 1 and 900 seconds.', PT: 'Informe o tempo de preparação entre 1 e 900 segundos.' },
+  errRestTime: { PL: 'Wpisz czas przerwy od 1 do 900 sekund.', EN: 'Enter rest time between 1 and 900 seconds.', PT: 'Informe o tempo de descanso entre 1 e 900 segundos.' },
   errWeightDivision: { PL: 'Podział wagowy wymaga co najmniej dwóch osób w każdej grupie.', EN: 'Weight division needs at least two players in each group.', PT: 'A divisão de peso exige pelo menos dois atletas em cada grupo.' },
   errSelectDropout: { PL: 'Zaznacz przynajmniej jedną osobę, która schodzi z maty.', EN: 'Select at least one player leaving the mat.', PT: 'Marque pelo menos um atleta que saiu do tatame.' },
+  notEnoughActivePlayers: { PL: 'Za mało aktywnych osób na macie, żeby ułożyć pary.', EN: 'Too few active players on the mat to build pairs.', PT: 'Poucos lutadores ativos no tatame para montar duplas.' },
 
   // ── CONFIRM DIALOGS ──
   confirmDeleteTitle: { PL: 'Usuń zawodnika', EN: 'Remove player', PT: 'Remover lutador' },
@@ -155,6 +156,13 @@ const translations = {
   confirmDeleteFromMat: { PL: 'z maty?', EN: 'from the mat?', PT: 'do tatame?' },
   confirmDeleteFromDBTitle: { PL: 'Usuń z bazy klubowej', EN: 'Delete from club database', PT: 'Excluir do banco do clube' },
   confirmDeleteFromDBMsg: { PL: 'Trwale usunąć z bazy klubowej zawodnika', EN: 'Permanently delete from the club database', PT: 'Excluir permanentemente do banco do clube' },
+  confirmDeleteSessionTitle: { PL: 'Usuń zapisany trening', EN: 'Delete saved session', PT: 'Excluir treino salvo' },
+  confirmDeleteSessionMsg: { PL: 'Usunąć ten trening z historii statystyk?', EN: 'Remove this session from your statistics history?', PT: 'Remover este treino do histórico de estatísticas?' },
+  aboutLabel: { PL: 'O aplikacji', EN: 'About app', PT: 'Sobre o aplicativo' },
+  statsLabel: { PL: 'Statystyki', EN: 'Statistics', PT: 'Estatísticas' },
+  privacyLabel: { PL: 'Polityka prywatności', EN: 'Privacy policy', PT: 'Política de privacidade' },
+  logoAlt: { PL: 'Logo aplikacji treningowej Z NIM NIE ROBIĘ', EN: 'Z NIM NIE ROBIĘ training timer logo', PT: 'Logotipo do cronômetro de treino Z NIM NIE ROBIĘ' },
+  infoLabel: { PL: 'Wyjaśnienie opcji', EN: 'Option explanation', PT: 'Explicação da opção' },
   confirmNewTraining: { PL: 'Nowy trening', EN: 'New session', PT: 'Novo treino' },
   confirmClearMat: { PL: 'Wyczyścić całą listę zawodników na macie?', EN: 'Clear everyone currently on the mat?', PT: 'Limpar todos os lutadores do tatame?' },
   vipEmptyHint: { PL: 'Mata jest pusta. Najpierw dodaj zawodników w panelu składu.', EN: 'No one on the mat yet. Add players in the lineup panel first.', PT: 'Ninguém no tatame ainda. Adicione os lutadores no painel de elenco primeiro.' },
@@ -185,7 +193,7 @@ const translations = {
   stage: { PL: 'Etap', EN: 'Stage', PT: 'Etapa' },
 
   // ── STATS ──
-  statsTitle: { PL: '📊 STATYSTYKI', EN: '📊 STATISTICS', PT: '📊 ESTATÍSTICAS' },
+  statsTitle: { PL: 'STATYSTYKI', EN: 'STATISTICS', PT: 'ESTATÍSTICAS' },
   statsTabTrainings: { PL: 'TRENINGI', EN: 'SESSIONS', PT: 'TREINOS' },
   statsTabFrequency: { PL: 'FREKWENCJA', EN: 'ATTENDANCE', PT: 'FREQUÊNCIA' },
   statsTabPairs: { PL: 'PARY', EN: 'PAIRS', PT: 'PARES' },

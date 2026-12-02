@@ -7,9 +7,9 @@ Ten dokument opisuje pełny przebieg wydania produkcyjnego aplikacji na Androida
 Przed zbudowaniem nowej paczki podbij numer wersji w plikach [package.json](../../package.json) oraz [app.json](../../app.json):
 
 ```json
-"version": "2.3.0",
+"version": "2.4.0",
 "android": {
-  "versionCode": 15
+  "versionCode": 16
 }
 ```
 
@@ -54,7 +54,7 @@ Wersja przeglądarkowa pod adresem `https://znimnierobie.pl` buduje się do kata
 npm run release:web
 ```
 
-Skrypt [deploy-web.mjs](../../scripts/deploy-web.mjs) wczytuje dane dostępowe FTPS z pliku `.secrets/ftp.json`, sprawdza certyfikat TLS serwera, pobiera kopię zapasową zastępowanych plików do lokalnego folderu `backups/` i wgrywa świeżą zawartość `dist/`. Samo połączenie z serwerem bez wysyłania plików możesz sprawdzić komendą `node scripts/deploy-web.mjs --list`.
+Skrypt [deploy-web.mjs](../../scripts/deploy-web.mjs) weryfikuje najpierw drzewo katalogu `dist/` (blokuje dowiązania symboliczne oraz nieoczekiwane pliki ukryte), wczytuje dane dostępowe FTPS z pliku `.secrets/ftp.json` (wymuszając domyślnie szyfrowane połączenie `TLSv1.2+` w trybie fail-closed), pobiera kopię zapasową zastępowanych plików do lokalnego folderu `backups/` i wgrywa świeżą zawartość `dist/`. Samo połączenie z serwerem bez wysyłania plików możesz sprawdzić komendą `node scripts/deploy-web.mjs --list`. Pełna tabela parametrów konfiguracyjnych znajduje się w nadrzędnym dokumencie [DOKUMENTACJA.md](../../DOKUMENTACJA.md).
 
 ## Dostępność aplikacji we wszystkich krajach
 

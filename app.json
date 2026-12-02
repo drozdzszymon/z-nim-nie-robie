@@ -3,7 +3,7 @@
     "name": "Z NIM NIE ROBIĘ",
     "slug": "z-nim-nie-robie",
     "owner": "simon_on",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "icon": "./assets/images/icon.png",
     "orientation": "default",
     "scheme": "znimnierobie",
@@ -45,7 +45,7 @@
     ],
     "android": {
       "package": "pl.znimnierobie.app",
-      "versionCode": 15,
+      "versionCode": 16,
       "permissions": [],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -55,11 +55,14 @@
     },
     "ios": {
       "bundleIdentifier": "pl.znimnierobie.app",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "supportsTablet": true
     },
     "web": {
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "lang": "pl",
+      "backgroundColor": "#07111F",
+      "themeColor": "#07111F"
     },
     "extra": {
       "eas": {

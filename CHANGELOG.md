@@ -4,6 +4,30 @@ Zestawienie zmian wprowadzanych w kolejnych wydaniach aplikacji według konwencj
 
 Pozostałe wersje językowe znajdziesz w plikach [English](CHANGELOG.en.md) oraz [Português (BR)](CHANGELOG.pt-BR.md).
 
+## [2.4.0] (2026-12-02)
+
+Przyspieszenie silnika na 32-bitowych maskach bitowych, poprawki rotacji pauz i dostępności WCAG 2.2 AA, pełne utwardzenie wersji przeglądarkowej (`CSP`, `HSTS`, `robots.txt`, `sitemap.xml`, `404.html`) oraz nowa dokumentacja techniczna projektu.
+
+### Dodane
+- Pełna dokumentacja techniczna i utrzymaniowa w pliku `DOKUMENTACJA.md` oraz plik obszaru roboczego `z-nim-nie-robie.code-workspace`.
+- Własny szablon `public/index.html` z metadanymi Open Graph (`public/og-image.png`), danymi strukturalnymi Schema.org JSON-LD, manifestem `public/manifest.webmanifest` i semantyczną kartą startową przed hydratacją Reacta.
+- Pliki `public/robots.txt` (RFC 9309 z `Content-Signal`), `public/sitemap.xml`, statyczna strona błędu `public/404.html` oraz bezpośrednie linki do `/privacy/` na ekranie startowym i w karcie informacyjnej.
+- Potwierdzenie przed skasowaniem zapisanego treningu w oknie statystyk, przywracanie fokusu klawiatury po zamknięciu okien modalnych oraz zestaw lekko skompresowanych logotypów WebP dla przeglądarki (spadek mobilnego `LCP` z ponad 23 s do 0,65 s).
+
+### Zmienione
+- Przepisano pamięć podręczną solvera dokładnego w `matchmaker.ts` z `BigInt`/`Map` na płaską tablicę i 32-bitowe maski całkowitoliczbowe oraz przyspieszono dobór bezpiecznych par mieszanych w `training-helpers.ts`.
+- Podniesiono wymiary dotykowe wszystkich przycisków, zakładek, filtrów i pól formularzy na ekranach mobilnych (`360 px`) do minimum `44x44 px` oraz uzupełniono etykiety i atrybuty ARIA (`axe-core` `0` naruszeń).
+- W `public/.htaccess` zastąpiono regułę soft 404 obsługą `ErrorDocument 404 /404.html`, wymuszono przekierowanie HTTP na HTTPS, zablokowano wykonywanie skryptów PHP i dodano nagłówki `Content-Security-Policy` (`script-src 'self'`), `Strict-Transport-Security`, `COOP`, `CORP`, `COEP` oraz `Permissions-Policy` po wydzieleniu skryptu strony prywatności do `public/privacy/privacy.js`.
+- Skrypt `scripts/deploy-web.mjs` wymusza szyfrowane połączenie FTPS (`TLSv1.2+`) w trybie fail-closed i przed wysyłką blokuje dowiązania symboliczne oraz nieoczekiwane pliki ukryte w `dist/`.
+- Zaktualizowano pakiety linii Expo SDK 58 (`expo 58.0.26`, `expo-router 58.0.32`, `react-native-reanimated 4.8.0`, `react-native-screens 4.30.1`) oraz zależność przechodnią `minimatch` do `11.0.9`, a także usunięto z repozytorium 18 zduplikowanych plików graficznych.
+- Wersja aplikacji podniesiona do `2.4.0`, `android.versionCode` z `15` na `16`, `ios.buildNumber` z `3` na `4`.
+
+### Naprawione
+- Wyrównano warunek wyboru wolnego losu w `chooseByeCandidate` tak, aby przy remisie historii pauz odpoczywała pojedyncza osoba w mniejszościowym stroju (`GI` lub `NO-GI`) z zachowaniem pełnej rotacji w kolejnych rundach.
+- Odpoczynek na jedną rundę (`ODPOCZYWA 1 RUNDĘ`) zapisuje numer docelowego gniazda rundy, dzięki czemu zaznaczenie osoby w środku trwającej walki nie przepada przy przejściu do przerwy ani w podziale wagowym.
+- Funkcja `sanitizeStoredPlayers` odrzuca wagi poniżej 10 kg przy odczycie z pamięci lokalnej, a ekran ukończenia treningu zapisuje historię sesji dokładnie raz.
+- Usunięto przycinanie długich pseudonimów przy przejściu z widoku telefonu na tablet oraz poprawiono kontrast alertów i odznak `KID GI` na ciemnym tle.
+
 ## [2.3.0] (2026-11-18)
 
 Przejście na Expo SDK 58, React Native 0.88.1 oraz nowy silnik dźwięku `expo-audio`, połączone z redakcją komunikatów interfejsu, strony polityki prywatności i dokumentacji projektu.
@@ -114,6 +138,7 @@ Pierwsze wydanie zaakceptowane i opublikowane w sklepie Google Play w trzech ję
 
 Pierwsze zamknięte wydanie testowe rozpowszechniane bezpośrednio w pliku APK poza sklepem Google Play.
 
+[2.4.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.4
 [2.3.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.3
 [2.2.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.2
 [2.1.0]: https://github.com/drozdzszymon/z-nim-nie-robie/releases/tag/v2.1

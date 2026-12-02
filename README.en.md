@@ -1,7 +1,7 @@
 # Z NIM NIE ROBIĘ
 
 <p align="center">
-  <img src="Images/LOGO_PL.png" alt="Z NIM NIE ROBIĘ app logo" width="260" />
+  <img src="assets/logo_en.png" alt="Z NIM NIE ROBIĘ app logo" width="240" />
 </p>
 
 <p align="center">
@@ -10,21 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.3%20Production-brightgreen" alt="Version 2.3" />
-  <img src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-blue" alt="Platform" />
-  <img src="https://img.shields.io/badge/framework-Expo%2058%20%2B%20React%20Native-blueviolet" alt="Framework" />
-  <img src="https://img.shields.io/badge/language-TypeScript%206-3178C6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/i18n-PL%20%7C%20EN%20%7C%20PT-orange" alt="Languages" />
-</p>
-
-<p align="center">
-  <a href="https://znimnierobie.pl"><b>Open the web version (znimnierobie.pl)</b></a>
-</p>
-
-<p align="center">
-  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app">
-    <img src="https://img.shields.io/badge/Google%20Play-Get%20the%20app-34a853?logo=google-play&logoColor=white" alt="Get it on Google Play" />
-  </a>
+  <a href="https://znimnierobie.pl"><b>Open the web version (znimnierobie.pl)</b></a> ·
+  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app"><b>Google Play</b></a> ·
+  <a href="DOKUMENTACJA.md"><b>Technical documentation (DOKUMENTACJA.md, PL)</b></a>
 </p>
 
 <p align="center">
@@ -40,6 +28,10 @@ Matching twenty or forty people by hand between sparring rounds eats up rest tim
 Everything runs offline in Polish, English, and Brazilian Portuguese. There are no accounts to create and no cloud sync, because your club roster stays in local storage on your own device.
 
 ## Recent release highlights
+
+### Version 2.4 solver speedups, WCAG polish, and web hardening
+
+Version 2.4 moves exact solver memoization onto a flat array with 32-bit integer bitmasks, speeds up safe mixed-age pair selection, fixes lone minority-gear sit-out tie-breaking, and preserves one-round rests chosen mid-fight across every mode and weight division. Mobile screens (`360 px`) now enforce `44x44 px` touch targets, complete ARIA roles and labels, modal focus restoration, and confirmation before deleting saved sessions. On the web side, dedicated WebP logos cut mobile `LCP` to 0.65 s, while `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `og-image.png`, and strict `Content-Security-Policy` and `Strict-Transport-Security` headers harden `znimnierobie.pl` alongside full technical docs in [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Version 2.3 and Expo SDK 58 upgrade
 
@@ -279,35 +271,26 @@ Clean wrap-up screen after the final applause cue with one-tap return to the set
 | Web hosting | Static Metro export deployed over FTPS to self-hosted Apache |
 | Target devices | 10.5-inch Android wall tablets, Android and iOS phones, desktop and mobile browsers |
 
-Key files in the repository:
+Key files in the repository (full layout in [DOKUMENTACJA.md](DOKUMENTACJA.md)):
 
-```
-app/
-  _layout.tsx                  # Root navigation shell and screen wake-lock setup
-  (tabs)/
-    index.tsx                  # Setup screen, live timers, pair grids, and modals
-    i18n.ts                    # PL, EN, and PT translation dictionary
-    types.ts                   # Athlete, match, and sparring option types
-    engine/
-      matchmaker.ts            # Bitmask DP and beam-search matchmaking solver
-constants/
-  training-helpers.ts          # Input validation, storage sanitizers, and triad builder
-hooks/
-  use-safe-keep-awake.ts       # Safe WakeLock wrapper across native and web tabs
-tests/
-  engine-and-helpers.test.mjs  # Unit tests for matchmaking and training helpers
-public/
-  .htaccess                    # Apache SPA routing and cache headers
-  privacy/index.html           # Standalone PL, EN, and PT privacy policy page
-scripts/
-  deploy-web.mjs               # FTPS deployment script with selective remote backup
-plugins/
-  with-adi-registration.js     # Expo config plugin bundling Google Play ADI verification
-```
+| Path | Role |
+|---|---|
+| `z-nim-nie-robie.code-workspace` | VS Code workspace configuration for the repository root |
+| `DOKUMENTACJA.md` | Master technical and maintenance documentation (in Polish) |
+| `app/_layout.tsx` | Root navigation shell and screen wake-lock setup |
+| `app/(tabs)/index.tsx` | Setup screen, live timers, pair grids, statistics, and modals |
+| `app/(tabs)/engine/matchmaker.ts` | Bitmask DP and beam-search matchmaking solver |
+| `app/(tabs)/i18n.ts` | PL, EN, and PT translation dictionary and ARIA labels |
+| `constants/training-helpers.ts` | Input validation, storage sanitizers, triad builder, and one-round rest slots |
+| `hooks/use-safe-keep-awake.ts` | Safe WakeLock wrapper across native and web tabs |
+| `tests/engine-and-helpers.test.mjs` | 14 unit tests for matchmaking, helpers, and FTPS deploy validation |
+| `public/` | Web HTML shell, `404.html`, `/privacy/` with `privacy.js`, `robots.txt`, `sitemap.xml`, and Apache `.htaccess` |
+| `scripts/deploy-web.mjs` | Fail-closed FTPS deployment script with bundle validation and selective backup |
+| `plugins/with-adi-registration.js` | Expo config plugin bundling Google Play ADI verification |
 
 ## Local development and release builds
 
-Install dependencies with `npm` and run the development server, unit test suite, linter, or TypeScript compiler:
+Open [z-nim-nie-robie.code-workspace](z-nim-nie-robie.code-workspace) in VS Code, install dependencies with `npm`, and run the development server, unit test suite, linter, or TypeScript compiler:
 
 ```bash
 npm install
@@ -320,17 +303,19 @@ npx tsc --noEmit
 
 Run `npx expo export --platform web` to generate the static web bundle into `dist/`, or `npm run release:web` to export and upload via FTPS using `.secrets/ftp.json`. For Google Play production builds and automatic submission, run `npm run release:android` as documented in [docs/play-store/build-and-submit.md](docs/play-store/build-and-submit.md).
 
+Any change to features, folder layout, configuration, dependencies, commands, workflow, or project status requires updating [DOKUMENTACJA.md](DOKUMENTACJA.md) and the corresponding `README` files within the same task before completion.
+
 ## Web app and privacy
 
 You can run the full timer in any desktop, tablet, or phone browser without installing anything at [https://znimnierobie.pl](https://znimnierobie.pl).
 
-The app requires no sign-up, sends zero data off your device, and includes no analytics SDKs or ad trackers. Read the full notice in [docs/privacy-policy.md](docs/privacy-policy.md) or at [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy), and check [CHANGELOG.en.md](CHANGELOG.en.md) for full release notes.
+The app requires no sign-up, sends zero data off your device, and includes no analytics SDKs or ad trackers. Read the full notice in [docs/privacy-policy.md](docs/privacy-policy.md) or at [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/), and check [CHANGELOG.en.md](CHANGELOG.en.md) for full release notes.
 
 ## License
 
 All rights reserved. Source code is published in this repository for review purposes only.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.3 · Mat timer and pair matchmaker for BJJ
+  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Mat timer and pair matchmaker for BJJ
 </p>
 

@@ -1,30 +1,18 @@
 # Z NIM NIE ROBIĘ
 
 <p align="center">
-  <img src="Images/LOGO_PL.png" alt="Logo aplikacji Z NIM NIE ROBIĘ" width="260" />
+  <img src="assets/logo_pl.png" alt="Logo aplikacji Z NIM NIE ROBIĘ" width="240" />
 </p>
 
 <p align="center">
-  <b>Timer i automatyczny dobór par na treningi BJJ, grapplingu oraz zadaniówek.</b><br/>
+  <b>Zegar rundowy i automatyczny dobór par na treningi BJJ, grapplingu oraz zadaniówek.</b><br/>
   Sparingi bez powtórek · Duży zegar czytelny z końca maty · Rotacja w trójkach i drille
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/wersja-2.3%20Production-brightgreen" alt="Wersja 2.3" />
-  <img src="https://img.shields.io/badge/platforma-Android%20%7C%20iOS%20%7C%20Web-blue" alt="Platforma" />
-  <img src="https://img.shields.io/badge/framework-Expo%2058%20%2B%20React%20Native-blueviolet" alt="Framework" />
-  <img src="https://img.shields.io/badge/j%C4%99zyk-TypeScript%206-3178C6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/i18n-PL%20%7C%20EN%20%7C%20PT-orange" alt="Języki" />
-</p>
-
-<p align="center">
-  <a href="https://znimnierobie.pl"><b>Otwórz wersję w przeglądarce (znimnierobie.pl)</b></a>
-</p>
-
-<p align="center">
-  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app">
-    <img src="https://img.shields.io/badge/Google%20Play-Pobierz%20aplikacj%C4%99-34a853?logo=google-play&logoColor=white" alt="Pobierz w Google Play" />
-  </a>
+  <a href="https://znimnierobie.pl"><b>Otwórz wersję w przeglądarce (znimnierobie.pl)</b></a> ·
+  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app"><b>Google Play</b></a> ·
+  <a href="DOKUMENTACJA.md"><b>Pełna dokumentacja techniczna (DOKUMENTACJA.md)</b></a>
 </p>
 
 <p align="center">
@@ -33,13 +21,23 @@
 
 ## Co rozwiązuje ta aplikacja na sali
 
-Przy kilkunastu albo czterdziestu osobach na macie ręczne rozstawianie par co rundę zjada przerwę, kończy się ciągłym wpadaniem tych samych kolegów na siebie i zostawia pod ścianą osoby bez pary. Kartka i zwykły stoper na ścianie załatwiają tylko odliczanie czasu.
+Wieloplatformowa aplikacja treningowa w Expo SDK 58, React Native 0.88.1 oraz TypeScript 6.0.3 przeznaczona na tablety klubowe, telefony i przeglądarki WWW. Przy kilkunastu albo czterdziestu osobach na macie ręczne rozstawianie par co rundę zjada przerwę, kończy się ciągłym wpadaniem tych samych kolegów na siebie i zostawia pod ścianą osoby bez pary. Kartka i zwykły stoper na ścianie załatwiają tylko odliczanie czasu.
 
 **Z NIM NIE ROBIĘ** spina zegar rundowy z algorytmem dobierającym składy na tablet ustawiony przy macie lub powieszony na ścianie. Przed zajęciami zaznaczasz z bazy klubowej kto przyszedł na trening, wybierasz czas pracy oraz przerw i puszczasz start. Program sam pilnuje gongów, układa pary według wagi, stażu, stroju i płci, pokazuje następne zestawienia już w trakcie odpoczynku i pamięta historię całej sesji, żeby nikt nie robił dwa razy z tą samą osobą przed zamknięciem kolejki.
 
 Całość działa po polsku, angielsku i brazylijskim portugalsku. Nie wymaga zakładania konta ani dostępu do Wi-Fi na sali, bo cała baza zawodników zapisuje się lokalnie w pamięci urządzenia.
 
+## Otwieranie obszaru roboczego i pełna dokumentacja
+
+Do pracy nad kodem otwórz w VS Code plik obszaru roboczego [z-nim-nie-robie.code-workspace](z-nim-nie-robie.code-workspace) (`Plik -> Otwórz obszar roboczy z pliku...` lub `code z-nim-nie-robie.code-workspace` z terminala). Plik konfiguruje kodowanie UTF-8, lokalny kompilator TypeScript z `node_modules/typescript/lib` oraz wykluczenia indeksowania katalogów wynikowych `dist/`, `.expo/` i `backups/`.
+
+Szczegółowy opis architektury, maszyny stanów zegara, kluczy pamięci lokalnej, parametrów konfiguracji `.secrets/ftp.json` i Google Play, procedur kopii zapasowych oraz diagnostyki błędów znajduje się w nadrzędnym dokumencie technicznym [DOKUMENTACJA.md](DOKUMENTACJA.md).
+
 ## Co zmieniło się w ostatnich wydaniach
+
+### Wydanie 2.4 i utwardzenie wersji przeglądarkowej oraz solvera
+
+W wersji 2.4 przepisaliśmy pamięć podręczną solvera dokładnego na płaską tablicę i 32-bitowe maski całkowitoliczbowe, przyspieszyliśmy dobór bezpiecznych par mieszanych oraz poprawiliśmy wybór wolnego losu przy pojedynczej osobie w mniejszościowym stroju i odpoczynek na jedną rundę zaznaczany w trakcie trwającej walki. Na ekranach mobilnych (`360 px`) powiększyliśmy obszary dotykowe kontrolek do minimum `44x44 px`, uzupełniliśmy etykiety ARIA i przywracanie fokusu po zamknięciu okien modalnych oraz wprowadziliśmy potwierdzenie przed usunięciem sesji ze statystyk. Wersja przeglądarkowa dostała lekkie logotypy WebP skracające start mobilny, szablon `public/index.html` z danymi Schema.org JSON-LD i banerem Open Graph, pliki `robots.txt`, `sitemap.xml` i `404.html`, ścisłe nagłówki `Content-Security-Policy` i `Strict-Transport-Security` oraz pełną dokumentację techniczną w [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Wydanie 2.3 i migracja na Expo SDK 58
 
@@ -271,43 +269,34 @@ Podsumowanie zamkniętej sesji i powrót jednym przyciskiem do ekranu ustawień.
 | Warstwa | Rozwiązanie w projekcie |
 |---|---|
 | Środowisko i UI | [Expo SDK 58](https://expo.dev/) oraz React Native 0.88.1 (React 19.3.1) |
-| Język i kontrola typów | TypeScript 6.0 |
+| Język i kontrola typów | TypeScript 6.0.3 |
 | Nawigacja | Expo Router |
-| Pamięć lokalna | `@react-native-async-storage/async-storage` 3.1 |
+| Pamięć lokalna | `@react-native-async-storage/async-storage` 3.1.1 |
 | Obsługa dźwięku | `expo-audio` (bez uprawnień do mikrofonu) |
 | Budowanie paczek mobilnych | EAS Build (Android AAB i APK) |
-| Wersja WWW | Eksport statyczny Metro i publikacja przez FTPS na własnym serwerze |
+| Wersja WWW | Eksport statyczny Metro i publikacja po FTPS (`TLSv1.2+`) na serwerze Apache |
 | Docelowe urządzenia | Tablety z Androidem około 10,5 cala, telefony Android i iOS oraz przeglądarki |
 
-Układ najważniejszych plików w repozytorium wygląda następująco:
+Układ głównych plików projektu (pełna mapa znajduje się w [DOKUMENTACJA.md](DOKUMENTACJA.md)):
 
-```
-app/
-  _layout.tsx                  # Główny układ nawigacji i blokada wygaszania ekranu
-  (tabs)/
-    index.tsx                  # Widoki ustawień, zegarów, siatek par i okien modalnych
-    i18n.ts                    # Słownik tłumaczeń PL, EN i PT
-    types.ts                   # Typy domenowe zawodników, par i opcji sparingowych
-    engine/
-      matchmaker.ts            # Solver doboru par (maski bitowe + przeszukiwanie wiązkowe)
-constants/
-  training-helpers.ts          # Walidacja formularzy, sanityzacja bazy i składanie trójek
-hooks/
-  use-safe-keep-awake.ts       # Obsługa WakeLock na urządzeniach mobilnych i w przeglądarce
-tests/
-  engine-and-helpers.test.mjs  # Testy jednostkowe silnika parowania i funkcji pomocniczych
-public/
-  .htaccess                    # Reguły routingu SPA i nagłówków pamięci podręcznej Apache
-  privacy/index.html           # Statyczna strona polityki prywatności w trzech językach
-scripts/
-  deploy-web.mjs               # Skrypt publikacji wersji WWW przez FTPS z kopią zapasową
-plugins/
-  with-adi-registration.js     # Wtyczka Expo kopiująca plik weryfikacyjny Google Play
-```
+| Ścieżka | Rola |
+|---|---|
+| `z-nim-nie-robie.code-workspace` | Konfiguracja obszaru roboczego VS Code dla katalogu głównego projektu |
+| `DOKUMENTACJA.md` | Nadrzędna dokumentacja techniczna, architektura, konfiguracja i diagnostyka |
+| `app/_layout.tsx` | Główny układ nawigacji i blokada wygaszania ekranu |
+| `app/(tabs)/index.tsx` | Widoki ustawień, zegarów, siatek par, statystyk i okien modalnych |
+| `app/(tabs)/engine/matchmaker.ts` | Solver doboru par (32-bitowe maski bitowe DP oraz przeszukiwanie wiązkowe) |
+| `app/(tabs)/i18n.ts` | Słownik komunikatów i etykiet ARIA dla `PL`, `EN` i `PT` |
+| `constants/training-helpers.ts` | Walidacja formularzy, sanityzacja pamięci lokalnej, trójki i pauzy jednorundowe |
+| `hooks/use-safe-keep-awake.ts` | Bezpieczna obsługa `WakeLock` na urządzeniach mobilnych i w przeglądarce |
+| `tests/engine-and-helpers.test.mjs` | Zestaw 14 testów jednostkowych silnika, pomocników i walidacji skryptu FTPS |
+| `public/` | Szablon `index.html`, strona `404.html`, `/privacy/` z `privacy.js`, `robots.txt`, `sitemap.xml` i `.htaccess` |
+| `scripts/deploy-web.mjs` | Skrypt wdrożenia wersji WWW po FTPS z walidacją `dist/` i kopią zapasową |
+| `plugins/with-adi-registration.js` | Wtyczka Expo kopiująca plik weryfikacyjny właściciela pakietu Google Play |
 
 ## Uruchomienie lokalne i budowanie wydań
 
-Do pracy nad kodem wystarczy Node.js oraz `npm`. Po pobraniu repozytorium zainstaluj pakiety i uruchom serwer deweloperski albo zestaw testów:
+Do pracy nad kodem potrzebujesz Node.js (`>= 20.x`) oraz `npm`. Po otwarciu projektu zainstaluj pakiety i uruchom kontrole lub serwer deweloperski:
 
 ```bash
 npm install
@@ -318,19 +307,23 @@ npm run lint
 npx tsc --noEmit
 ```
 
-Gotową wersję przeglądarkową wygenerujesz do katalogu `dist/` poleceniem `npx expo export --platform web`, a przy skonfigurowanym pliku `.secrets/ftp.json` wgrasz ją od razu na serwer komendą `npm run release:web`. Paczkę produkcyjną `.aab` z automatyczną wysyłką do Google Play uruchamia skrypt `npm run release:android` opisany szerzej w pliku [docs/play-store/build-and-submit.md](docs/play-store/build-and-submit.md).
+Gotową wersję przeglądarkową wygenerujesz do katalogu `dist/` poleceniem `npx expo export --platform web`, a przy skonfigurowanym pliku `.secrets/ftp.json` wgrasz ją na serwer komendą `npm run release:web`. Paczkę produkcyjną `.aab` z automatyczną wysyłką do Google Play uruchamia skrypt `npm run release:android` opisany szerzej w pliku [docs/play-store/build-and-submit.md](docs/play-store/build-and-submit.md).
+
+## Zasada utrzymywania dokumentacji
+
+Każda zmiana funkcji, struktury katalogów, konfiguracji, zależności, komend, procesu pracy lub stanu projektu wymaga zaktualizowania odpowiednich opisów w [DOKUMENTACJA.md](DOKUMENTACJA.md) oraz powiązanych plikach `README` w tym samym zadaniu. Zadanie nie jest zakończone, dopóki dokumentacja nie odpowiada rzeczywistości.
 
 ## Wersja przeglądarkowa i prywatność
 
 Z aplikacji można korzystać bez instalacji prosto w przeglądarce na laptopie, tablecie lub telefonie pod adresem [https://znimnierobie.pl](https://znimnierobie.pl).
 
-Program nie zbiera żadnych danych o użytkownikach, nie wymaga logowania, nie wysyła składu klubu przez sieć i nie ładuje skryptów analitycznych ani reklamowych. Pełną treść dokumentu znajdziesz w pliku [docs/privacy-policy.md](docs/privacy-policy.md) oraz pod adresem [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy), a zapis zmian między wydaniami w pliku [CHANGELOG.md](CHANGELOG.md).
+Program nie zbiera żadnych danych o użytkownikach, nie wymaga logowania, nie wysyła składu klubu przez sieć i nie ładuje skryptów analitycznych ani reklamowych. Pełną treść dokumentu znajdziesz w pliku [docs/privacy-policy.md](docs/privacy-policy.md) oraz pod adresem [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/), a zapis zmian między wydaniami w pliku [CHANGELOG.md](CHANGELOG.md).
 
 ## Licencja
 
-Wszelkie prawa zastrzeżone. Kod źródłowy udostępniono w repozytorium wyłącznie do wglądu.
+Wszelkie prawa zastrzeżone ([LICENSE](LICENSE)). Kod źródłowy udostępniono w repozytorium wyłącznie do wglądu.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.3 · Timer i dobór par na matę
+  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Timer i dobór par na matę
 </p>
 

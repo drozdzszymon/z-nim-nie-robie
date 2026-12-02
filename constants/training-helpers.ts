@@ -101,7 +101,7 @@ export const sanitizeStoredPlayers = (
       const gear: 'GI' | 'NO' = rec.gear === 'GI' ? 'GI' : 'NO';
       const gender: Gender = rec.gender === 'F' ? 'F' : 'M';
       const weightNum = Number(rec.weight);
-      if (!Number.isFinite(weightNum) || weightNum <= 0 || weightNum > MAX_PLAYER_WEIGHT_KG) continue;
+      if (!Number.isFinite(weightNum) || weightNum < MIN_PLAYER_WEIGHT_KG || weightNum > MAX_PLAYER_WEIGHT_KG) continue;
 
       seenIds.add(normalizedId);
       result.push(
@@ -223,7 +223,7 @@ export const calcBestWeightThreshold = (players: RealPlayer[]): number => {
 };
 
 export const sortForZadaniowki = (players: RealPlayer[]) => {
-  return [...players].sort((a, b) => {
+  return players.toSorted((a, b) => {
     if (a.gear !== b.gear) return a.gear.localeCompare(b.gear);
     if (a.skillLevel !== b.skillLevel) return b.skillLevel - a.skillLevel;
     return b.weight - a.weight;
@@ -366,34 +366,128 @@ const compareScoreTuple = (a: number[], b: number[]) => {
   return a.length - b.length;
 };
 
+const gearCountPenaltyCache = new Map<number, number>();
+
+const getGearGroupingPenaltyForCounts = (giCount: number, noCount: number): number => {
+  const safeGi = Math.max(0, giCount);
+  const safeNo = Math.max(0, noCount);
+  const key = safeGi * 10000 + safeNo;
+  const cached = gearCountPenaltyCache.get(key);
+  if (cached !== undefined) return cached;
+
+  const synthetic: RealPlayer[] = [];
+  for (let i = 0; i < safeGi; i++) {
+    synthetic.push({
+      id: `G${i}`,
+      type: 'ADULT',
+      gear: 'GI',
+      gender: 'M',
+      weight: 80,
+      skillLevel: 1,
+      restDebt: 0,
+      lastRestRound: 0,
+      consecutiveMatches: 0,
+      helpedKidCount: 0,
+      mismatchDebt: 0,
+    });
+  }
+  for (let i = 0; i < safeNo; i++) {
+    synthetic.push({
+      id: `N${i}`,
+      type: 'ADULT',
+      gear: 'NO',
+      gender: 'M',
+      weight: 80,
+      skillLevel: 1,
+      restDebt: 0,
+      lastRestRound: 0,
+      consecutiveMatches: 0,
+      helpedKidCount: 0,
+      mismatchDebt: 0,
+    });
+  }
+  const penalty = getGearGroupingPenalty(chunkZadaniowkiByGear(synthetic));
+  if (gearCountPenaltyCache.size > 4096) {
+    gearCountPenaltyCache.clear();
+  }
+  gearCountPenaltyCache.set(key, penalty);
+  return penalty;
+};
+
 const findSafestAdultPairForPromotedKid = (adults: RealPlayer[], promotedKid: RealPlayer) => {
-  let bestPair: RealPlayer[] | null = null;
-  let bestScore: number[] | null = null;
+  if (adults.length < 2) return null;
+
+  const gearCounts = countPlayersByGear(adults);
+  const remPenaltyByGiRemoved: [number, number, number] = [
+    gearCounts.NO >= 2 ? getGearGroupingPenaltyForCounts(gearCounts.GI, gearCounts.NO - 2) : 0,
+    gearCounts.GI >= 1 && gearCounts.NO >= 1
+      ? getGearGroupingPenaltyForCounts(gearCounts.GI - 1, gearCounts.NO - 1)
+      : 0,
+    gearCounts.GI >= 2 ? getGearGroupingPenaltyForCounts(gearCounts.GI - 2, gearCounts.NO) : 0,
+  ];
+
+  let bestI = -1;
+  let bestJ = -1;
+  let best0 = Infinity;
+  let best1 = Infinity;
+  let best2 = Infinity;
+  let best3 = Infinity;
+  let best4 = Infinity;
+  let best5 = Infinity;
+
+  const kidGear = promotedKid.gear;
 
   for (let i = 0; i < adults.length; i++) {
-    for (let j = i + 1; j < adults.length; j++) {
-      const pair = [adults[i], adults[j]];
-      const remainingAdults = adults.filter(
-        (adult) => adult.id !== pair[0].id && adult.id !== pair[1].id,
-      );
-      const remainingGroups = chunkZadaniowkiByGear(remainingAdults);
-      const score = [
-        getGearGroupingPenalty([...remainingGroups, [...pair, promotedKid]]),
-        pair.filter((adult) => adult.gear !== promotedKid.gear).length,
-        Math.max(...pair.map((adult) => Number(adult.skillLevel) || 0)),
-        pair.reduce((sum, adult) => sum + (Number(adult.skillLevel) || 0), 0),
-        Math.max(...pair.map((adult) => adult.weight)),
-        pair.reduce((sum, adult) => sum + adult.weight, 0),
-      ];
+    const a1 = adults[i];
+    const s1 = Number(a1.skillLevel) || 0;
+    const w1 = a1.weight;
+    const g1IsGi = a1.gear === 'GI' ? 1 : 0;
+    const m1 = a1.gear !== kidGear ? 1 : 0;
 
-      if (!bestScore || compareScoreTuple(score, bestScore) < 0) {
-        bestPair = pair;
-        bestScore = score;
+    for (let j = i + 1; j < adults.length; j++) {
+      const a2 = adults[j];
+      const giRemoved = g1IsGi + (a2.gear === 'GI' ? 1 : 0);
+      const gearMismatchCount = m1 + (a2.gear !== kidGear ? 1 : 0);
+      const trioGearPenalty = gearMismatchCount > 0 ? 100 : 0;
+      const c0 = remPenaltyByGiRemoved[giRemoved] + trioGearPenalty;
+      if (c0 > best0) continue;
+
+      const c1 = gearMismatchCount;
+      if (c0 === best0 && c1 > best1) continue;
+
+      const s2 = Number(a2.skillLevel) || 0;
+      const c2 = s1 > s2 ? s1 : s2;
+      if (c0 === best0 && c1 === best1 && c2 > best2) continue;
+
+      const c3 = s1 + s2;
+      if (c0 === best0 && c1 === best1 && c2 === best2 && c3 > best3) continue;
+
+      const w2 = a2.weight;
+      const c4 = w1 > w2 ? w1 : w2;
+      if (c0 === best0 && c1 === best1 && c2 === best2 && c3 === best3 && c4 > best4) continue;
+
+      const c5 = w1 + w2;
+      if (
+        c0 < best0 ||
+        c1 < best1 ||
+        c2 < best2 ||
+        c3 < best3 ||
+        c4 < best4 ||
+        c5 < best5
+      ) {
+        bestI = i;
+        bestJ = j;
+        best0 = c0;
+        best1 = c1;
+        best2 = c2;
+        best3 = c3;
+        best4 = c4;
+        best5 = c5;
       }
     }
   }
 
-  return bestPair;
+  return bestI >= 0 && bestJ >= 0 ? [adults[bestI], adults[bestJ]] : null;
 };
 
 const chooseKidToPromoteToAdults = (
@@ -406,30 +500,42 @@ const chooseKidToPromoteToAdults = (
     const gearCount = gearCounts[kid.gear];
     return gearCount % 3 !== 0;
   });
-  const stableCandidates = movableKids.filter((kid) => {
-    const groupsWithoutKid = chunkZadaniowkiByGear(kids.filter((player) => player.id !== kid.id));
-    return getGearGroupingPenalty(groupsWithoutKid) <= currentKidGearPenalty;
-  });
+  if (movableKids.length === 0) return null;
+
+  const kidPenaltyAfterRemoval: Record<RealPlayer['gear'], number> = {
+    GI: gearCounts.GI > 0 ? getGearGroupingPenaltyForCounts(gearCounts.GI - 1, gearCounts.NO) : 0,
+    NO: gearCounts.NO > 0 ? getGearGroupingPenaltyForCounts(gearCounts.GI, gearCounts.NO - 1) : 0,
+  };
+
+  const stableCandidates = movableKids.filter(
+    (kid) => kidPenaltyAfterRemoval[kid.gear] <= currentKidGearPenalty,
+  );
   const candidates = stableCandidates.length > 0 ? stableCandidates : movableKids;
 
-  const getCandidateScore = (kid: RealPlayer) => {
-    const groupsWithoutKid = chunkZadaniowkiByGear(kids.filter((player) => player.id !== kid.id));
-    const gearPenalty = getGearGroupingPenalty(groupsWithoutKid);
+  const adultGearPenaltyByKidGear: Partial<Record<RealPlayer['gear'], number>> = {};
+  const getAdultGearPenalty = (kid: RealPlayer) => {
+    const cached = adultGearPenaltyByKidGear[kid.gear];
+    if (cached !== undefined) return cached;
     const adultPair = findSafestAdultPairForPromotedKid(adults, kid);
-    const adultGearPenalty = adultPair
-      ? adultPair.filter((adult) => adult.gear !== kid.gear).length
-      : 99;
+    const val = adultPair ? adultPair.filter((adult) => adult.gear !== kid.gear).length : 99;
+    adultGearPenaltyByKidGear[kid.gear] = val;
+    return val;
+  };
+
+  const scoreById = new Map<string, number[]>();
+  for (const kid of candidates) {
+    const gearPenalty = kidPenaltyAfterRemoval[kid.gear];
+    const adultGearPenalty = getAdultGearPenalty(kid);
     const gearCount = gearCounts[kid.gear];
     const gearRemainder = gearCount % 3;
     const remainderPriority = gearRemainder === 1 ? 0 : gearRemainder === 2 ? 1 : 2;
     const pairBreakPenalty = gearCount === 2 ? 1 : 0;
-
-    return [gearPenalty, remainderPriority, pairBreakPenalty, adultGearPenalty, -kid.weight];
-  };
+    scoreById.set(kid.id, [gearPenalty, remainderPriority, pairBreakPenalty, adultGearPenalty, -kid.weight]);
+  }
 
   return (
-    [...candidates].sort((a, b) => {
-      const scoreCompare = compareScoreTuple(getCandidateScore(a), getCandidateScore(b));
+    candidates.toSorted((a, b) => {
+      const scoreCompare = compareScoreTuple(scoreById.get(a.id)!, scoreById.get(b.id)!);
       if (scoreCompare !== 0) return scoreCompare;
       return a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' });
     })[0] ?? null
@@ -601,4 +707,72 @@ export const extractActiveStagePairs = ({
   }
 
   return matches.map((m) => ({ p1: m.p1.id, p2: m.p2.id }));
+};
+
+/**
+ * Computes which round (or weight-division slot `round * 2 + (group === 'B' ? 1 : 0)`)
+ * a player marked as "rests 1 round" should sit out, ensuring mid-round (WORK)
+ * selections always apply to the player's next unstarted round rather than being discarded.
+ */
+export const computeOneRoundRestSlot = ({
+  phase,
+  currentRound,
+  currentStep = 1,
+  trainingMode,
+  weightDivisionEnabled,
+  currentWeightGroup = 'A',
+  weightDivisionThreshold = 80,
+  playerWeight = 80,
+}: {
+  phase: string;
+  currentRound: number;
+  currentStep?: number;
+  trainingMode: TrainingMode;
+  weightDivisionEnabled: boolean;
+  currentWeightGroup?: 'A' | 'B';
+  weightDivisionThreshold?: number;
+  playerWeight?: number;
+}): number => {
+  if (trainingMode === 'SPARING' && weightDivisionEnabled) {
+    const playerGroup: 'A' | 'B' = playerWeight <= weightDivisionThreshold ? 'A' : 'B';
+    if (playerGroup === currentWeightGroup) {
+      const targetRound = phase === 'PREP' ? currentRound : currentRound + 1;
+      return targetRound * 2 + (playerGroup === 'B' ? 1 : 0);
+    }
+    if (currentWeightGroup === 'A') {
+      // Group B has not fought currentRound yet.
+      return currentRound * 2 + 1;
+    }
+    // Group B is active; Group A already fought currentRound and sits out currentRound + 1.
+    return (currentRound + 1) * 2;
+  }
+
+  if (phase === 'PREP' && (trainingMode !== 'ZADANIOWKI' || currentStep === 1)) {
+    return currentRound;
+  }
+  return currentRound + 1;
+};
+
+export const getWeightDivisionSlot = (roundNum: number, group: 'A' | 'B'): number =>
+  roundNum * 2 + (group === 'B' ? 1 : 0);
+
+export const resolveOneRoundRestForSlot = (
+  restSlots: Record<string, number>,
+  slot: number,
+): { excludedIds: Set<string>; remainingSlots: Record<string, number> } => {
+  const excludedIds = new Set<string>();
+  const remainingSlots: Record<string, number> = {};
+
+  for (const [playerId, targetSlot] of Object.entries(restSlots)) {
+    if (targetSlot === slot) {
+      excludedIds.add(playerId);
+      // Keep the entry active for this slot (so mid-PREP/REST edits still see it);
+      // entries strictly older than `slot` are pruned below.
+      remainingSlots[playerId] = targetSlot;
+    } else if (targetSlot > slot) {
+      remainingSlots[playerId] = targetSlot;
+    }
+  }
+
+  return { excludedIds, remainingSlots };
 };

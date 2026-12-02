@@ -1,7 +1,7 @@
 # Z NIM NIE ROBIĘ
 
 <p align="center">
-  <img src="Images/LOGO_PL.png" alt="Logo do aplicativo Z NIM NIE ROBIĘ" width="260" />
+  <img src="assets/logo_pt.png" alt="Logo do aplicativo Z NIM NIE ROBIĘ" width="240" />
 </p>
 
 <p align="center">
@@ -10,21 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-2.3%20Production-brightgreen" alt="Versão 2.3" />
-  <img src="https://img.shields.io/badge/plataforma-Android%20%7C%20iOS%20%7C%20Web-blue" alt="Plataforma" />
-  <img src="https://img.shields.io/badge/framework-Expo%2058%20%2B%20React%20Native-blueviolet" alt="Framework" />
-  <img src="https://img.shields.io/badge/linguagem-TypeScript%206-3178C6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/i18n-PL%20%7C%20EN%20%7C%20PT-orange" alt="Idiomas" />
-</p>
-
-<p align="center">
-  <a href="https://znimnierobie.pl"><b>Abrir a versão no navegador (znimnierobie.pl)</b></a>
-</p>
-
-<p align="center">
-  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app">
-    <img src="https://img.shields.io/badge/Google%20Play-Baixar%20o%20app-34a853?logo=google-play&logoColor=white" alt="Baixar no Google Play" />
-  </a>
+  <a href="https://znimnierobie.pl"><b>Abrir a versão no navegador (znimnierobie.pl)</b></a> ·
+  <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app"><b>Google Play</b></a> ·
+  <a href="DOKUMENTACJA.md"><b>Documentação técnica (DOKUMENTACJA.md, PL)</b></a>
 </p>
 
 <p align="center">
@@ -40,6 +28,10 @@ O **Z NIM NIE ROBIĘ** ("Não rolo com ele") junta o relógio de parede e a mont
 Tudo roda offline em polonês, inglês e português do Brasil, sem criar conta e sem depender de Wi-Fi na academia. Os cadastros ficam salvos apenas na memória do seu próprio aparelho.
 
 ## Novidades das últimas versões
+
+### Versão 2.4 com solver de 32 bits, acessibilidade e segurança web
+
+Na versão 2.4 trocamos a memoização do solver exato por array plano e máscaras de 32 bits, aceleramos a seleção de duplas mistas, ajustamos o desempate de descanso para traje minoritário isolado e preservamos o descanso de uma rodada marcado durante a luta ativa em todos os modos. Em celulares de `360 px`, ampliamos os alvos de toque para pelo menos `44x44 px`, completamos os rótulos ARIA, restauramos o foco ao fechar modais e incluímos confirmação antes de excluir sessões nas estatísticas. Na versão web, logotipos WebP reduziram o `LCP` móvel para 0,65 s, acompanhados de `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `og-image.png`, cabeçalhos `Content-Security-Policy` e `Strict-Transport-Security` e documentação completa em [DOKUMENTACJA.md](DOKUMENTACJA.md).
 
 ### Versão 2.3 e migração para o Expo SDK 58
 
@@ -279,35 +271,26 @@ Confirmação após o último sinal sonoro com botão direto para voltar às con
 | Publicação web | Exportação estática do Metro enviada por FTPS para servidor próprio |
 | Dispositivos | Tablets Android de 10,5 polegadas, celulares Android e iOS e navegadores |
 
-Principais arquivos do repositório:
+Principais arquivos do repositório (mapa completo em [DOKUMENTACJA.md](DOKUMENTACJA.md)):
 
-```
-app/
-  _layout.tsx                  # Layout raiz e bloqueio de desligamento da tela
-  (tabs)/
-    index.tsx                  # Tela inicial, cronômetros, grades de duplas e modais
-    i18n.ts                    # Dicionário de traduções PL, EN e PT
-    types.ts                   # Tipos de domínio dos lutadores, lutas e opções
-    engine/
-      matchmaker.ts            # Solver de pareamento (bitmask DP e busca em feixe)
-constants/
-  training-helpers.ts          # Validação de dados, limpeza do armazenamento e trios
-hooks/
-  use-safe-keep-awake.ts       # Controle seguro de WakeLock no celular e no navegador
-tests/
-  engine-and-helpers.test.mjs  # Testes unitários do motor e das funções auxiliares
-public/
-  .htaccess                    # Regras de rota SPA e cache no Apache
-  privacy/index.html           # Página estática da política de privacidade em 3 idiomas
-scripts/
-  deploy-web.mjs               # Script de upload FTPS com backup prévio
-plugins/
-  with-adi-registration.js     # Plugin Expo para verificação de pacote no Google Play
-```
+| Caminho | Papel |
+|---|---|
+| `z-nim-nie-robie.code-workspace` | Configuração do workspace VS Code na raiz do projeto |
+| `DOKUMENTACJA.md` | Documentação técnica principal do projeto (em polonês) |
+| `app/_layout.tsx` | Layout raiz e bloqueio de desligamento da tela |
+| `app/(tabs)/index.tsx` | Tela inicial, cronômetros, grades de duplas, estatísticas e modais |
+| `app/(tabs)/engine/matchmaker.ts` | Solver de pareamento (bitmask DP de 32 bits e busca em feixe) |
+| `app/(tabs)/i18n.ts` | Dicionário de traduções e rótulos ARIA para `PL`, `EN` e `PT` |
+| `constants/training-helpers.ts` | Validação de dados, limpeza do armazenamento, trios e descanso de 1 rodada |
+| `hooks/use-safe-keep-awake.ts` | Controle seguro de `WakeLock` no celular e no navegador |
+| `tests/engine-and-helpers.test.mjs` | 14 testes unitários do motor, funções auxiliares e deploy FTPS |
+| `public/` | Shell HTML `index.html`, `404.html`, `/privacy/` com `privacy.js`, `robots.txt`, `sitemap.xml` e `.htaccess` |
+| `scripts/deploy-web.mjs` | Script de upload FTPS com validação de `dist/` e backup seletivo |
+| `plugins/with-adi-registration.js` | Plugin Expo para verificação de pacote no Google Play |
 
 ## Execução local e geração de pacotes
 
-Instale as dependências com `npm` e rode o servidor de desenvolvimento, a suíte de testes, o linter ou a checagem de tipos:
+Abra o arquivo [z-nim-nie-robie.code-workspace](z-nim-nie-robie.code-workspace) no VS Code, instale as dependências com `npm` e rode o servidor de desenvolvimento, a suíte de testes, o linter ou a checagem de tipos:
 
 ```bash
 npm install
@@ -320,17 +303,19 @@ npx tsc --noEmit
 
 Use `npx expo export --platform web` para gerar o pacote web na pasta `dist/` ou `npm run release:web` para publicar direto via FTPS usando `.secrets/ftp.json`. Para gerar o pacote `.aab` de produção e enviar automaticamente ao Google Play, execute `npm run release:android` conforme descrito em [docs/play-store/build-and-submit.md](docs/play-store/build-and-submit.md).
 
+Qualquer alteração em funções, estrutura de pastas, configuração, dependências, comandos ou fluxo de trabalho exige atualizar [DOKUMENTACJA.md](DOKUMENTACJA.md) e os arquivos `README` na mesma tarefa antes de concluí-la.
+
 ## Versão web e privacidade
 
 O aplicativo roda direto no navegador do computador, tablet ou celular sem instalar nada em [https://znimnierobie.pl](https://znimnierobie.pl).
 
-Nenhum dado sai do aparelho, não há login e o código não carrega rastreadores nem anúncios. Leia a política completa em [docs/privacy-policy.md](docs/privacy-policy.md) ou em [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy), e acompanhe as versões em [CHANGELOG.pt-BR.md](CHANGELOG.pt-BR.md).
+Nenhum dado sai do aparelho, não há login e o código não carrega rastreadores nem anúncios. Leia a política completa em [docs/privacy-policy.md](docs/privacy-policy.md) ou em [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/), e acompanhe as versões em [CHANGELOG.pt-BR.md](CHANGELOG.pt-BR.md).
 
 ## Licença
 
 Todos os direitos reservados. Código disponibilizado neste repositório apenas para consulta.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.3 · Cronômetro e formador de duplas para BJJ
+  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Cronômetro e formador de duplas para BJJ
 </p>
 

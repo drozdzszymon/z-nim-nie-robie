@@ -60,6 +60,9 @@ const {
   calcBestWeightThreshold,
   buildTriadZadaniowkiGroupsWithResting,
   extractActiveStagePairs,
+  computeOneRoundRestSlot,
+  getWeightDivisionSlot,
+  resolveOneRoundRestForSlot,
 } = helpersMod;
 const { t } = i18nMod;
 
@@ -339,3 +342,145 @@ test('parsePlayerWeight, calcBestWeightThreshold, and storage sanitizers handle 
   assert.equal(t('done', 'PT'), 'PRONTO');
   assert.equal(t('weightThresholdLabel', 'EN'), 'LIMIT:');
 });
+
+test('chooseByeCandidate prefers resting lone minority-gear player on tied bye history while preserving rotation', () => {
+  const history = new Map();
+  let roster = [
+    makePlayer({ id: 'N1', gear: 'NO', weight: 75 }),
+    makePlayer({ id: 'N2', gear: 'NO', weight: 76 }),
+    makePlayer({ id: 'N3', gear: 'NO', weight: 77 }),
+    makePlayer({ id: 'N4', gear: 'NO', weight: 78 }),
+    makePlayer({ id: 'G_LONE', gear: 'GI', weight: 76 }),
+  ];
+
+  // Round 1: everyone has byeHistory=0 -> resting G_LONE gives 2 pure NO-GI matches (0 outfit mismatches)
+  const r1 = generateRound(roster, history, 1, [], DEFAULT_SPARRING_OPTIONS, 5);
+  assert.equal(r1.resting.length, 1);
+  assert.equal(r1.resting[0].id, 'G_LONE', 'Lone minority-gear player should take the first bye');
+  assert.ok(r1.matches.every((m) => m.p1.gear === m.p2.gear), 'Round 1 should have 0 outfit mismatches');
+  roster = applyRoundResult(r1.matches, r1.resting, 1, history, roster);
+
+  // Round 2: G_LONE already rested once -> must fight in Round 2 (fair bye rotation)
+  const r2 = generateRound(roster, history, 2, [], DEFAULT_SPARRING_OPTIONS, 5);
+  assert.equal(r2.resting.length, 1);
+  assert.notEqual(r2.resting[0].id, 'G_LONE', 'G_LONE must not rest twice in a row');
+});
+
+test('sanitizeStoredPlayers rejects sub-minimum weights that would round to zero or violate 10-300 kg bounds', () => {
+  const sanitized = sanitizeStoredPlayers(
+    JSON.stringify([
+      { id: 'TINY', type: 'KID', weight: 0.04, gear: 'GI' },
+      { id: 'UNDER_MIN', type: 'KID', weight: 9.9, gear: 'NO' },
+      { id: 'VALID_MIN', type: 'KID', weight: 10, gear: 'GI' },
+      { id: 'VALID_MAX', type: 'ADULT', weight: 300, gear: 'NO', skillLevel: 2 },
+      { id: 'OVER_MAX', type: 'ADULT', weight: 300.5, gear: 'NO', skillLevel: 2 },
+    ]),
+    false,
+  );
+  assert.deepEqual(
+    sanitized.map((p) => p.id),
+    ['VALID_MIN', 'VALID_MAX'],
+  );
+});
+
+test('buildTriadZadaniowkiGroupsWithResting optimizes large mixed GI/NO-GI kid promotion cleanly', () => {
+  const roster = [
+    ...Array.from({ length: 5 }, (_, i) => makePlayer({ id: `KG${i + 1}`, type: 'KID', gear: 'GI', weight: 35 + i * 2 })),
+    ...Array.from({ length: 5 }, (_, i) => makePlayer({ id: `KN${i + 1}`, type: 'KID', gear: 'NO', weight: 36 + i * 2 })),
+    ...Array.from({ length: 20 }, (_, i) => makePlayer({ id: `AG${i + 1}`, type: 'ADULT', gear: 'GI', weight: 65 + i * 1.5, skillLevel: ((i % 4) + 1) })),
+    ...Array.from({ length: 20 }, (_, i) => makePlayer({ id: `AN${i + 1}`, type: 'ADULT', gear: 'NO', weight: 66 + i * 1.5, skillLevel: ((i % 4) + 1) })),
+  ];
+
+  const { groups, resting } = buildTriadZadaniowkiGroupsWithResting(roster);
+  assert.equal(resting.length, 0);
+  const accounted = groups.reduce((sum, g) => sum + g.length, 0);
+  assert.equal(accounted, 50);
+  for (const g of groups) {
+    assert.ok(g.length === 2 || g.length === 3, `Expected group size 2 or 3, got ${g.length}`);
+  }
+});
+
+test('one-round rest slot scheduling preserves mid-WORK rests across modes and weight division', () => {
+  // Normal sparring: marking ONE_ROUND during Round 1 WORK must schedule rest for Round 2 (not wiped on WORK end)
+  const slotMidWork = computeOneRoundRestSlot({
+    phase: 'WORK',
+    currentRound: 1,
+    trainingMode: 'SPARING',
+    weightDivisionEnabled: false,
+  });
+  assert.equal(slotMidWork, 2);
+
+  // During Round 1 PREP, player sits out Round 1 immediately
+  const slotPrep = computeOneRoundRestSlot({
+    phase: 'PREP',
+    currentRound: 1,
+    trainingMode: 'SPARING',
+    weightDivisionEnabled: false,
+  });
+  assert.equal(slotPrep, 1);
+
+  // Resolving Round 2 keeps the mid-WORK rester excluded; resolving Round 3 reinstates them
+  const slots = { P1: slotMidWork };
+  const r2 = resolveOneRoundRestForSlot(slots, 2);
+  assert.ok(r2.excludedIds.has('P1'));
+  const r3 = resolveOneRoundRestForSlot(r2.remainingSlots, 3);
+  assert.ok(!r3.excludedIds.has('P1'));
+  assert.equal(Object.keys(r3.remainingSlots).length, 0);
+
+  // Weight division during Round 1 WORK of Group A:
+  // - Group A fighter sits out Round 2 Group A
+  // - Group B fighter sits out Round 1 Group B (their next unstarted round)
+  const wdGroupA = computeOneRoundRestSlot({
+    phase: 'WORK',
+    currentRound: 1,
+    trainingMode: 'SPARING',
+    weightDivisionEnabled: true,
+    currentWeightGroup: 'A',
+    weightDivisionThreshold: 80,
+    playerWeight: 74,
+  });
+  assert.equal(wdGroupA, getWeightDivisionSlot(2, 'A'));
+
+  const wdGroupB = computeOneRoundRestSlot({
+    phase: 'WORK',
+    currentRound: 1,
+    trainingMode: 'SPARING',
+    weightDivisionEnabled: true,
+    currentWeightGroup: 'A',
+    weightDivisionThreshold: 80,
+    playerWeight: 88,
+  });
+  assert.equal(wdGroupB, getWeightDivisionSlot(1, 'B'));
+});
+
+test('deploy-web FTPS fail-closed transport and bundle dotfile/symlink validation', async () => {
+  const { resolveFtpsAccessOptions, validateDeployBundleTree } = await import('../scripts/deploy-web.mjs');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+
+  // Defaults secure to true and enforces TLSv1.2+
+  const defaults = resolveFtpsAccessOptions({ host: 'ftp.example.com', user: 'u', password: 'p' });
+  assert.equal(defaults.secure, true);
+  assert.equal(defaults.secureOptions.minVersion, 'TLSv1.2');
+  assert.equal(defaults.secureOptions.rejectUnauthorized, true);
+
+  // Rejects explicit cleartext FTP unless --allow-insecure-ftp is passed
+  assert.throws(
+    () => resolveFtpsAccessOptions({ host: 'ftp.example.com', secure: false }),
+    /Refusing unencrypted FTP/,
+  );
+
+  // Bundle tree validator allows .htaccess but blocks .env files
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bjj-deploy-test-'));
+  try {
+    fs.writeFileSync(path.join(tmpRoot, 'index.html'), '<!doctype html><title>x</title>');
+    fs.writeFileSync(path.join(tmpRoot, '.htaccess'), 'ErrorDocument 404 /404.html');
+    await validateDeployBundleTree(tmpRoot);
+
+    fs.writeFileSync(path.join(tmpRoot, '.env'), 'SECRET=1');
+    await assert.rejects(() => validateDeployBundleTree(tmpRoot), /Disallowed hidden entry/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+

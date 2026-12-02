@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#07111F">
+  <title>Z NIM NIE ROBIĘ · Timer rundowy i dobór par na treningi BJJ</title>
+  <meta name="description" content="Darmowy timer rundowy i automatyczny dobór par na treningi BJJ oraz grapplingu. Układa sparingi bez powtórek, pilnuje gongów i rotuje trójki offline.">
+  <link rel="canonical" href="https://znimnierobie.pl/">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.webmanifest">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Z NIM NIE ROBIĘ">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:title" content="Z NIM NIE ROBIĘ · Timer rundowy i dobór par na treningi BJJ">
+  <meta property="og:description" content="Darmowy timer rundowy i automatyczny dobór par na treningi BJJ oraz grapplingu. Układa sparingi bez powtórek, pilnuje gongów i rotuje trójki offline.">
+  <meta property="og:url" content="https://znimnierobie.pl/">
+  <meta property="og:image" content="https://znimnierobie.pl/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ekran startowy i logo aplikacji treningowej Z NIM NIE ROBIĘ">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Z NIM NIE ROBIĘ · Timer rundowy i dobór par na treningi BJJ">
+  <meta name="twitter:description" content="Darmowy timer rundowy i automatyczny dobór par na treningi BJJ oraz grapplingu. Układa sparingi bez powtórek, pilnuje gongów i rotuje trójki offline.">
+  <meta name="twitter:image" content="https://znimnierobie.pl/og-image.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": "https://znimnierobie.pl/#organization",
+    "name": "Z NIM NIE ROBIĘ",
+    "url": "https://znimnierobie.pl/",
+    "email": "drozdz.szymon@gmail.com",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://znimnierobie.pl/og-image.png",
+      "width": 1200,
+      "height": 630
+    },
+    "sameAs": [
+      "https://github.com/drozdzszymon/z-nim-nie-robie",
+      "https://play.google.com/store/apps/details?id=pl.znimnierobie.app"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://znimnierobie.pl/#website",
+    "url": "https://znimnierobie.pl/",
+    "name": "Z NIM NIE ROBIĘ",
+    "inLanguage": ["pl", "en", "pt-BR"],
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://znimnierobie.pl/#organization",
+      "name": "Z NIM NIE ROBIĘ"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "@id": "https://znimnierobie.pl/#app",
+    "name": "Z NIM NIE ROBIĘ",
+    "url": "https://znimnierobie.pl/",
+    "description": "Timer rundowy i automatyczny dobór par na treningi brazylijskiego jiu-jitsu, grapplingu oraz zadaniówek w trójkach i dwójkach.",
+    "applicationCategory": "SportsApplication",
+    "operatingSystem": "Android, iOS, Web",
+    "inLanguage": ["pl", "en", "pt-BR"],
+    "isAccessibleForFree": true,
+    "author": {
+      "@type": "Person",
+      "name": "Szymon Drożdż"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://znimnierobie.pl/#organization",
+      "name": "Z NIM NIE ROBIĘ"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "PLN"
+    }
+  }
+  </script>
+
+  <style id="expo-reset">
+    :root {
+      color-scheme: dark;
+      background-color: #07111F;
+      color: #F5F7FA;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #07111F;
+      color: #F5F7FA;
+      font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    body {
+      overflow: hidden;
+    }
+    #root {
+      display: flex;
+      height: 100%;
+      flex: 1;
+    }
+    .prerender-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      background-color: #07111F;
+      color: #D7DEE8;
+      overflow-y: auto;
+    }
+    .prerender-card {
+      max-width: 680px;
+      width: 100%;
+      background-color: #111A27;
+      border: 1px solid #243244;
+      border-radius: 20px;
+      padding: 28px 24px;
+    }
+    .prerender-card h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      color: #F5F7FA;
+      letter-spacing: 1px;
+    }
+    .prerender-card h2 {
+      margin: 18px 0 8px;
+      font-size: 18px;
+      color: #F7B733;
+    }
+    .prerender-card p {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .prerender-card ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .prerender-links {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .prerender-links a {
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #31445D;
+      color: #49C6FF;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <main class="prerender-shell">
+      <div class="prerender-card">
+        <h1>Z NIM NIE ROBIĘ</h1>
+        <p>Bezpłatny zegar rundowy i algorytm dobierania par na salę brazylijskiego jiu-jitsu oraz grapplingu. Aplikacja pilnuje gongów na tablecie lub telefonie, układa składy bez powtórek w całej sesji i działa w przeglądarce oraz na Androidzie w języku polskim, angielskim i portugalskim.</p>
+        <h2>Tryby pracy na macie</h2>
+        <ul>
+          <li>Klasyczne sparingi z podglądem kolejnej rundy na przerwie, priorytetem wagi lub stażu i podziałem wagowym.</li>
+          <li>Zadaniówki w trójkach dzielone na sześć równych zmian góra, dół i odpoczynek.</li>
+          <li>Zadaniówki w dwójkach ze zmianą pozycji w połowie rundy oraz drille techniczne w stałych parach.</li>
+        </ul>
+        <h2>Baza klubowa offline i prywatność</h2>
+        <p>Skład klubu, wagi, oznaczenia kimon GI i NO-GI oraz statystyki rund zapisują się wyłącznie w pamięci lokalnej urządzenia bez zakładania konta i bez wysyłania danych na serwer.</p>
+        <div class="prerender-links">
+          <a href="/privacy/">Polityka prywatności aplikacji</a>
+          <a href="https://play.google.com/store/apps/details?id=pl.znimnierobie.app">Aplikacja w Google Play</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <noscript>Do uruchomienia interaktywnego zegara i generatora par włącz obsługę JavaScript w przeglądarce.</noscript>
+</body>
+</html>

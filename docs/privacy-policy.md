@@ -1,26 +1,26 @@
 # Polityka prywatności aplikacji Z NIM NIE ROBIĘ
 
-Obowiązuje od 17 kwietnia 2026 r., ostatnia zmiana 18 listopada 2026 r.
+Obowiązuje od 17 kwietnia 2026 r., ostatnia zmiana 2 grudnia 2026 r.
 
 ## 1. Kto odpowiada za aplikację
 
-Aplikacja mobilna i webowa „Z NIM NIE ROBIĘ” służy trenerom brazylijskiego jiu-jitsu oraz grapplingu do układania par, odliczania rund i rotacji zawodników na macie.
+Aplikacja mobilna i webowa „Z NIM NIE ROBIĘ” powstała dla trenerów brazylijskiego jiu-jitsu oraz grapplingu, którzy na co dzień prowadzą sparingi, zadaniówki i drille na sali. Program odlicza rundy, układa pary według wagi oraz stażu i pilnuje rotacji składów.
 
-Administratorem aplikacji jest jej autor, Szymon Drożdż. We wszystkich sprawach związanych z prywatnością możesz napisać bezpośrednio na adres **drozdz.szymon@gmail.com**.
+Administratorem aplikacji jest jej autor, Szymon Drożdż. Pytania o prywatność kieruj na **drozdz.szymon@gmail.com**.
 
 ## 2. Jakie dane trafiają do aplikacji i gdzie zostają
 
-Aplikacja nie zbiera, nie wysyła ani nie udostępnia żadnych danych osobowych poza Twoje urządzenie. Nie ma własnego serwera bazodanowego ani kont użytkowników.
+Aplikacja nie zbiera, nie wysyła ani nie udostępnia żadnych danych osobowych poza urządzenie. Nie prowadzimy zdalnego serwera bazodanowego ani kont użytkowników.
 
-Wszystkie informacje wpisane przed treningiem, czyli pseudonimy zawodników, waga, staż, kategoria wiekowa, historia rund oraz wybrane czasy przerw, zapisują się wyłącznie w pamięci wewnętrznej urządzenia w magazynie `AsyncStorage`.
+Wszystkie informacje wpisane przed zajęciami, w tym pseudonimy zawodników, waga, staż, kategoria wiekowa, wybrane czasy przerw oraz historia stoczonych rund, zapisują się wyłącznie w pamięci wewnętrznej urządzenia w magazynie `AsyncStorage`.
 
 ## 3. Brak analityki, reklam i zewnętrznych skryptów
 
-W kodzie aplikacji nie ma Google Analytics, Firebase Analytics ani żadnego innego systemu statystyk. Nie wpinamy narzędzi reklamowych, identyfikatorów śledzących, zewnętrznych SDK marketingowych ani usług raportowania błędów pokroju Sentry czy Crashlytics. Do prowadzenia treningu nie jest potrzebne konto ani dostęp do internetu.
+Kod programu nie ładuje Google Analytics, Firebase Analytics, Crashlytics ani Sentry. Nie ma tu sieci reklamowych, identyfikatorów śledzących ani zewnętrznych bibliotek marketingowych. Trening przeprowadzisz od pierwszego do ostatniego gongu całkowicie offline.
 
 ## 4. Uprawnienia na urządzeniu z Androidem
 
-Wersja mobilna korzysta wyłącznie z uprawnień technicznych potrzebnych do działania zegara i dźwięków na sali.
+Wersja mobilna korzysta tylko z uprawnień technicznych potrzebnych do pracy zegara na macie.
 
 | Uprawnienie | Do czego służy na treningu |
 |---|---|
@@ -29,34 +29,34 @@ Wersja mobilna korzysta wyłącznie z uprawnień technicznych potrzebnych do dzi
 | Wibracje | Krótkie potwierdzenie dotykowe przy przełącznikach |
 | Utrzymanie podświetlenia ekranu | Blokada wygaszania tabletu lub telefonu w trakcie rundy |
 
-Aplikacja nie prosi o dostęp do lokalizacji, książki adresowej, aparatu, mikrofonu, galerii zdjęć ani wiadomości SMS.
+Program nigdy nie pyta o lokalizację, książkę adresową, aparat, mikrofon, galerię zdjęć ani wiadomości SMS.
 
 ## 5. Pamięć przeglądarki i pliki cookies
 
-Wersja instalowana na telefonie i tablecie nie korzysta z plików cookies ani identyfikatorów reklamowych.
+Aplikacja na telefon i tablet nie używa plików cookies.
 
-Wersja przeglądarkowa pod adresem `znimnierobie.pl` zapisuje skład i ustawienia w lokalnej pamięci przeglądarki (`localStorage`). Te wpisy zostają w Twojej przeglądarce i nie są przesyłane na żaden serwer.
+Wersja przeglądarkowa pod adresem `znimnierobie.pl` trzyma skład klubu i ustawienia zegara w standardowej pamięci `localStorage` Twojej przeglądarki, skąd żadne wpisy nie wychodzą w sieć.
 
 ## 6. Udostępnianie danych podmiotom trzecim
 
-Autor aplikacji nie ma dostępu do Twojej bazy zawodników i nie przekazuje żadnych danych zewnętrznym firmom.
+Autor nie ma wglądu w Twoją bazę zawodników. Żadne dane nie trafiają do firm zewnętrznych.
 
 ## 7. Grupy dziecięce na treningu
 
-Program powstał jako narzędzie pracy dla pełnoletnich trenerów i instruktorów sportów walki, a nie jako aplikacja dla dzieci poniżej 13 roku życia. Oznaczenie kategorii `KID` pozwala trenerowi bezpiecznie oddzielić grupy dziecięce od dorosłych na własnym tablecie klubowym.
+Narzędzie służy pełnoletnim trenerom i instruktorom sportów walki, a nie dzieciom poniżej 13 roku życia. Oznaczenie `KID` pomaga wyłącznie prowadzącemu bezpiecznie oddzielić pary dziecięce od dorosłych na własnym tablecie klubowym.
 
 ## 8. Jak usunąć zapisane dane
 
-Masz pełną kontrolę nad zawartością bazy na swoim urządzeniu. Pojedynczego zawodnika skasujesz ikoną kosza w oknie bazy klubowej, pojedynczy trening usuniesz w oknie statystyk, a wyczyszczenie danych przeglądarki lub odinstalowanie aplikacji z telefonu bezpowrotnie usuwa wszystkie zapisane informacje.
+Nad zawartością bazy masz pełną kontrolę. Pojedynczego zawodnika usuniesz ikoną kosza w oknie bazy klubowej, zapisany trening skasujesz w widoku statystyk, natomiast wyczyszczenie danych witryny w przeglądarce albo odinstalowanie aplikacji z urządzenia wymazuje wszystkie informacje bezpowrotnie.
 
 ## 9. Zmiany dokumentu i kontakt
 
-Jeśli w przyszłości zmieni się zakres działania programu, zaktualizowana treść polityki prywatności pojawi się pod stałym adresem [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy). Pytania dotyczące ochrony prywatności kieruj na adres **drozdz.szymon@gmail.com**.
+Gdy zmienią się funkcje programu, zaktualizowana polityka prywatności ukaże się pod stałym adresem [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/). W każdej sprawie dotyczącej ochrony prywatności pisz bezpośrednio na **drozdz.szymon@gmail.com**.
 
 
 # Privacy policy for Z NIM NIE ROBIĘ (English)
 
-Effective April 17, 2026, last updated November 18, 2026.
+Effective April 17, 2026, last updated December 2, 2026.
 
 ## 1. Who runs this app
 
@@ -107,12 +107,12 @@ You can delete individual athletes at any time using the trash icon inside the C
 
 ## 9. Policy updates and contact
 
-Whenever app changes require an update to this notice, the current text is published at [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy). For any privacy questions, write to **drozdz.szymon@gmail.com**.
+Whenever app changes require an update to this notice, the current text is published at [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/). For any privacy questions, write to **drozdz.szymon@gmail.com**.
 
 
 # Política de privacidade do aplicativo Z NIM NIE ROBIĘ (Português)
 
-Vigente desde 17 de abril de 2026, atualizado em 18 de novembro de 2026.
+Vigente desde 17 de abril de 2026, atualizado em 2 de dezembro de 2026.
 
 ## 1. Responsável pelo aplicativo
 
@@ -163,5 +163,5 @@ Você pode apagar qualquer atleta pelo ícone de lixeira no Banco do Clube, excl
 
 ## 9. Atualizações desta política e contato
 
-Se o funcionamento do aplicativo mudar no futuro, a versão atualizada deste documento ficará sempre publicada em [https://znimnierobie.pl/privacy](https://znimnierobie.pl/privacy). Em caso de dúvidas, escreva para **drozdz.szymon@gmail.com**.
+Se o funcionamento do aplicativo mudar no futuro, a versão atualizada deste documento ficará sempre publicada em [https://znimnierobie.pl/privacy/](https://znimnierobie.pl/privacy/). Em caso de dúvidas, escreva para **drozdz.szymon@gmail.com**.
 

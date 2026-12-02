@@ -173,8 +173,8 @@ const buildPromotionSafetyConfig = (
         adult => adult.gear === promotedKid.gear && getTimesMet(promotedKid, adult, history) === 0
     );
 
-    const safestAdults = [...adults]
-        .sort((a, b) => {
+    const safestAdults = adults
+        .toSorted((a, b) => {
             if (hasUnmetSameOutfitAdult) {
                 const outfitCmp = Number(a.gear !== promotedKid.gear) - Number(b.gear !== promotedKid.gear);
                 if (outfitCmp !== 0) return outfitCmp;
@@ -689,27 +689,85 @@ const pickMostConstrainedIndexed = <S>(ctx: IndexedMatchingContext<S>, mask: big
     return bestIdx;
 };
 
+const pickMostConstrainedSmall = <S>(ctx: IndexedMatchingContext<S>, mask: number): number => {
+    const { n, tieRanks, promotedIndex, pairBuckets } = ctx;
+
+    if (promotedIndex >= 0 && (mask & (1 << promotedIndex)) !== 0) {
+        return promotedIndex;
+    }
+
+    let bestIdx = -1;
+    let bestA = 999999;
+    let bestB = 999999;
+    let bestC = 999999;
+    let bestD = 999999;
+    let bestTie = 999999;
+
+    for (let i = 0; i < n; i++) {
+        const bitI = 1 << i;
+        if ((mask & bitI) === 0) continue;
+
+        let cA = 0;
+        let cB = 0;
+        let cC = 0;
+        let cD = 0;
+        const rowOffset = i * n;
+        let rem = mask ^ bitI;
+
+        while (rem !== 0) {
+            const lsb = rem & -rem;
+            const j = 31 - Math.clz32(lsb);
+            rem ^= lsb;
+            const bCode = pairBuckets[rowOffset + j];
+            if (bCode === BUCKET_A) cA++;
+            else if (bCode === BUCKET_B) cB++;
+            else if (bCode === BUCKET_C) cC++;
+            else if (bCode === BUCKET_D) cD++;
+        }
+
+        const tie = tieRanks[i];
+        const isBetter =
+            bestIdx === -1 ||
+            cA < bestA ||
+            (cA === bestA &&
+                (cB < bestB ||
+                    (cB === bestB &&
+                        (cC < bestC ||
+                            (cC === bestC && (cD < bestD || (cD === bestD && tie < bestTie)))))));
+
+        if (isBetter) {
+            bestIdx = i;
+            bestA = cA;
+            bestB = cB;
+            bestC = cC;
+            bestD = cD;
+            bestTie = tie;
+        }
+    }
+
+    return bestIdx;
+};
+
 const solveIndexedExact = <S>(
     ctx: IndexedMatchingContext<S>
 ): { pairs: [MatchingPlayer, MatchingPlayer][]; score: S } => {
-    const { n, players, bits, tieRanks, pairScores, orderedPartners, emptyScore, addScore, compareScores } = ctx;
+    const { n, players, tieRanks, pairScores, orderedPartners, emptyScore, addScore, compareScores } = ctx;
     if (n === 0) {
         return { pairs: [], score: emptyScore() };
     }
 
-    const fullMask = (1n << BigInt(n)) - 1n;
-    const memo = new Map<bigint, { pairs: [number, number][]; score: S }>();
+    // n <= EXACT_MATCHING_LIMIT (12), so 32-bit integer masks & flat array memo avoid BigInt/Map overhead.
+    const fullMask = (1 << n) - 1;
+    const memo: ({ pairs: [number, number][]; score: S } | undefined)[] = new Array(fullMask + 1);
+    const baseResult: { pairs: [number, number][]; score: S } = { pairs: [], score: emptyScore() };
+    memo[0] = baseResult;
 
-    const dfs = (mask: bigint): { pairs: [number, number][]; score: S } => {
-        if (mask === 0n) {
-            return { pairs: [], score: emptyScore() };
-        }
+    const dfs = (mask: number): { pairs: [number, number][]; score: S } => {
+        const cached = memo[mask];
+        if (cached !== undefined) return cached;
 
-        const cached = memo.get(mask);
-        if (cached) return cached;
-
-        const p1 = pickMostConstrainedIndexed(ctx, mask);
-        const maskWithoutP1 = mask & ~bits[p1];
+        const p1 = pickMostConstrainedSmall(ctx, mask);
+        const maskWithoutP1 = mask ^ (1 << p1);
         const rowOffset = p1 * n;
         const partners = orderedPartners[p1];
 
@@ -717,9 +775,10 @@ const solveIndexedExact = <S>(
 
         for (let k = 0; k < partners.length; k++) {
             const p2 = partners[k];
-            if ((maskWithoutP1 & bits[p2]) === 0n) continue;
+            const bitP2 = 1 << p2;
+            if ((maskWithoutP1 & bitP2) === 0) continue;
 
-            const child = dfs(maskWithoutP1 & ~bits[p2]);
+            const child = dfs(maskWithoutP1 ^ bitP2);
             const pairScore = pairScores[rowOffset + p2]!;
             const totalScore = addScore(pairScore, child.score);
 
@@ -739,8 +798,8 @@ const solveIndexedExact = <S>(
             }
         }
 
-        const resolved = best ?? { pairs: [], score: emptyScore() };
-        memo.set(mask, resolved);
+        const resolved = best ?? baseResult;
+        memo[mask] = resolved;
         return resolved;
     };
 
@@ -827,7 +886,7 @@ const solveIndexedBeam = <S>(
             }
         }
 
-        beam = [...dedup.values()].sort((a, b) => {
+        beam = Array.from(dedup.values()).sort((a, b) => {
             const cmp = compareScores(a.score, b.score);
             if (cmp !== 0) return cmp;
             const aFirst = a.pairs[0]?.[1] ?? 0;
@@ -920,10 +979,13 @@ const chooseByeCandidate = (
         const aCounts = a.bucketCounts || { A: 0, B: 0, C: 0, D: 0 };
         const bCounts = b.bucketCounts || { A: 0, B: 0, C: 0, D: 0 };
 
-        const totalA = aCounts.A + aCounts.B + aCounts.C + aCounts.D;
-        const totalB = bCounts.A + bCounts.B + bCounts.C + bCounts.D;
+        // Prefer resting the player with fewer unmet same-outfit partners (bucket A),
+        // then fewer total unmet partners (A+B), avoiding avoidable outfit mismatches/repeats.
+        if (aCounts.A !== bCounts.A) return aCounts.A - bCounts.A;
 
-        if (totalA !== totalB) return totalB - totalA;
+        const freshA = aCounts.A + aCounts.B;
+        const freshB = bCounts.A + bCounts.B;
+        if (freshA !== freshB) return freshA - freshB;
 
         return tieBreak(a.id, b.id, tieMap);
     });
@@ -1093,7 +1155,10 @@ const generateAgeGroupRound = (
     let promotedKid: RealPlayer | null = null;
 
     if (kids.length % 2 !== 0 && adults.length % 2 !== 0) {
-        kids = [...kids].sort((a, b) => b.weight - a.weight);
+        kids = kids.toSorted((a, b) => {
+            if (b.weight !== a.weight) return b.weight - a.weight;
+            return a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' });
+        });
         promotedKid = kids[0];
         kids = kids.slice(1);
     }
