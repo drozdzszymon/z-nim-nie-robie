@@ -4,6 +4,18 @@ Notable changes across releases of **Z NIM NIE ROBIĘ**, following [Keep a Chang
 
 Other languages are available in [Polski](CHANGELOG.md) and [Português (BR)](CHANGELOG.pt-BR.md).
 
+## [2.4.1] (2026-12-31)
+
+Fixes the crash that closed version 2.4.0 on Android right after launch, with no error message. The web version was not affected.
+
+### Fixed
+- The app starts on Android again. Hermes in React Native 0.88.1 has no `Array.prototype.toSorted`, which 2.4.0 used to sort the roster, pairs and triads. All eight call sites are back to `[...array].sort()`.
+- Those calls also broke the "Who dropped out?" dialog, pairing with odd numbers of kids and adults, and positional training.
+
+### Changed
+- An ESLint rule now rejects `toSorted` in app code, and a new test runs the pairing engine without that method.
+- App version raised to `2.4.1`, `android.versionCode` from `16` to `17`, `ios.buildNumber` from `4` to `5`.
+
 ## [2.4.0] (2026-12-02)
 
 Faster 32-bit bitmask pair solver, one-round rest and bye rotation fixes, larger mobile touch controls, faster and hardened web build, and full project maintenance documentation.

@@ -7,9 +7,9 @@ Ten dokument opisuje pełny przebieg wydania produkcyjnego aplikacji na Androida
 Przed zbudowaniem nowej paczki podbij numer wersji w plikach [package.json](../../package.json) oraz [app.json](../../app.json):
 
 ```json
-"version": "2.4.0",
+"version": "2.4.1",
 "android": {
-  "versionCode": 16
+  "versionCode": 17
 }
 ```
 
@@ -39,6 +39,8 @@ Jeżeli obok paczki sklepowej potrzebujesz pliku instalacyjnego `.apk` do bezpo�
 ```powershell
 eas build --platform android --profile preview --non-interactive
 ```
+
+**Zanim wydanie trafi do sklepu, zainstaluj ten plik na telefonie albo emulatorze i uruchom aplikację.** Testy w Node i przeglądarka znają metody, których nie ma Hermes na Androidzie. Tak wersja `2.4.0` przeszła kontrole i zamykała się przy starcie. Jeśli aplikacja zniknie z ekranu, przyczynę pokaże `adb logcat -d -b crash`.
 
 ## Konfiguracja klucza konta serwisowego Google Cloud
 

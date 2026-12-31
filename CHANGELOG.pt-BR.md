@@ -4,6 +4,18 @@ Registro das mudanças lançadas no **Z NIM NIE ROBIĘ**, seguindo [Keep a Chang
 
 Outros idiomas estão disponíveis em [Polski](CHANGELOG.md) e [English](CHANGELOG.en.md).
 
+## [2.4.1] (2026-12-31)
+
+Correção da falha que fechava a versão 2.4.0 no Android logo depois de abrir, sem nenhuma mensagem. A versão web não foi afetada.
+
+### Corrigido
+- O aplicativo volta a abrir no Android. O Hermes do React Native 0.88.1 não tem o método `Array.prototype.toSorted`, que a 2.4.0 usava para ordenar a lista de alunos, as duplas e os trios. Os oito pontos voltaram para `[...array].sort()`.
+- As mesmas chamadas também quebravam a janela "Quem saiu do treino?", o pareamento com número ímpar de crianças e adultos e o treino posicional.
+
+### Alterado
+- Uma regra do ESLint agora recusa `toSorted` no código do aplicativo, e um novo teste roda o motor de pareamento sem esse método.
+- Versão do aplicativo atualizada para `2.4.1`, `android.versionCode` de `16` para `17`, `ios.buildNumber` de `4` para `5`.
+
 ## [2.4.0] (2026-12-02)
 
 Solver de duplas mais rápido em máscaras de 32 bits, correções no rodízio de descanso, controles maiores em telas móveis, versão web otimizada e documentação técnica do projeto.

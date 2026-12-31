@@ -29,6 +29,10 @@ Tudo roda offline em polonês, inglês e português do Brasil, sem criar conta e
 
 ## Novidades das últimas versões
 
+### Versão 2.4.1 corrige o fechamento ao abrir no Android
+
+A versão 2.4.0 fechava no Android logo depois de abrir, sem mostrar erro nenhum. O Hermes, motor de JavaScript dos builds para celular, não tem o método `Array.prototype.toSorted`, que a 2.4.0 passou a usar para ordenar a lista de alunos, as duplas e os trios. Node e navegadores têm o método, então nenhum teste falhou antes da publicação. Na 2.4.1 a ordenação voltou para `[...array].sort()`, e o ESLint agora bloqueia qualquer `toSorted` novo no código do aplicativo. O banco do clube e o histórico de treinos da 2.3 continuam lá depois de atualizar.
+
 ### Versão 2.4 pareamento mais rápido, controle de pausa e melhorias na web
 
 Na versão 2.4 trocamos a memoização do solver exato por array plano e máscaras de 32 bits, aceleramos a seleção de duplas mistas, ajustamos o desempate de descanso para traje minoritário isolado e preservamos o descanso de uma rodada marcado durante a luta ativa em todos os modos. Em celulares de `360 px`, ampliamos os botões, filtros e campos para pelo menos `44x44 px`, completamos os rótulos para leitores de tela, restauramos o foco ao fechar modais e incluímos confirmação antes de excluir sessões nas estatísticas. Na versão web, logotipos em WebP aceleram o carregamento inicial no celular, junto com `public/index.html`, `404.html`, `robots.txt`, `sitemap.xml`, cabeçalhos de segurança no servidor e documentação técnica em [DOKUMENTACJA.md](DOKUMENTACJA.md).
@@ -316,6 +320,6 @@ Nenhum dado sai do aparelho, não há login e o código não carrega rastreadore
 Todos os direitos reservados. Código disponibilizado neste repositório apenas para consulta.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Cronômetro e formador de duplas para BJJ
+  <b>Z NIM NIE ROBIĘ</b> · v2.4.1 · Cronômetro e formador de duplas para BJJ
 </p>
 

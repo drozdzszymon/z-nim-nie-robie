@@ -29,6 +29,10 @@ Everything runs offline in Polish, English, and Brazilian Portuguese. There are 
 
 ## Recent release highlights
 
+### Version 2.4.1 fixes the Android startup crash
+
+Version 2.4.0 closed right after launch on Android without showing any error. Hermes, the JavaScript engine in mobile builds, has no `Array.prototype.toSorted`, and 2.4.0 relied on it to sort the roster, pairs and triads. Node tests and browsers support the method, so nothing failed before release. Version 2.4.1 goes back to `[...array].sort()`, and ESLint now rejects any new `toSorted` in app code. Your club database and training history from 2.3 survive the update.
+
 ### Version 2.4 faster pairing, rest tracking, and web release updates
 
 Version 2.4 moves exact solver memoization onto a flat array with 32-bit integer bitmasks, speeds up safe mixed-age pair selection, fixes lone minority-gear sit-out tie-breaking, and preserves one-round rests chosen mid-fight across every mode and weight division. Narrow phone screens (`360 px`) get larger `44x44 px` controls, full screen-reader labels, focus restoration when closing modals, and a confirmation prompt before deleting saved sessions. On the web build, compressed WebP logos cut initial load time on mobile, accompanied by a custom `public/index.html` shell with link-preview metadata, `404.html`, `robots.txt`, `sitemap.xml`, stricter server security headers, and full technical documentation in [DOKUMENTACJA.md](DOKUMENTACJA.md).
@@ -316,6 +320,6 @@ The app requires no sign-up, sends zero data off your device, and includes no an
 All rights reserved. Source code is published in this repository for review purposes only.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Mat timer and pair matchmaker for BJJ
+  <b>Z NIM NIE ROBIĘ</b> · v2.4.1 · Mat timer and pair matchmaker for BJJ
 </p>
 

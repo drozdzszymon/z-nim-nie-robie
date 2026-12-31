@@ -4,6 +4,18 @@ Zestawienie zmian wprowadzanych w kolejnych wydaniach aplikacji według konwencj
 
 Pozostałe wersje językowe znajdziesz w plikach [English](CHANGELOG.en.md) oraz [Português (BR)](CHANGELOG.pt-BR.md).
 
+## [2.4.1] (2026-12-31)
+
+Poprawka awarii, przez którą wersja 2.4.0 zamykała się na Androidzie zaraz po uruchomieniu, bez żadnego komunikatu. Wersja przeglądarkowa działała poprawnie.
+
+### Naprawione
+- Przywrócono start aplikacji na Androidzie. Silnik Hermes w React Native 0.88.1 nie ma metody `Array.prototype.toSorted`, po którą wydanie 2.4.0 sięgnęło przy sortowaniu listy zawodników, par i trójek. Wszystkie osiem miejsc znów używa `[...tablica].sort()`.
+- Te same wywołania wywracały też okno „Kto wypadł z treningu?”, dobór par przy nieparzystej liczbie dzieci i dorosłych oraz zadaniówki.
+
+### Zmienione
+- Reguła ESLint odrzuca `toSorted` w kodzie aplikacji, a nowy test uruchamia silnik parowania bez tej metody.
+- Wersja aplikacji podniesiona do `2.4.1`, `android.versionCode` z `16` na `17`, `ios.buildNumber` z `4` na `5`.
+
 ## [2.4.0] (2026-12-02)
 
 Szybszy solver parowania na 32-bitowych maskach bitowych, poprawki rotacji pauz i obsługi na wąskich ekranach telefonów, odchudzona i zabezpieczona wersja przeglądarkowa oraz dokumentacja techniczna projektu.

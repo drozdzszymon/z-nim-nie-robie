@@ -1,6 +1,6 @@
 # Dokumentacja techniczna i utrzymaniowa projektu Z NIM NIE ROBIĘ
 
-Kompletny opis architektury, konfiguracji, uruchamiania, walidacji oraz wdrażania aplikacji mobilnej i webowej `Z NIM NIE ROBIĘ` (`z-nim-nie-robie`, wersja `2.4.0`). Ten plik jest nadrzędnym dokumentem technicznym projektu. W razie rozbieżności między starszymi notatkami a tym plikiem wiążący jest stan opisany tutaj oraz bieżący kod źródłowy.
+Kompletny opis architektury, konfiguracji, uruchamiania, walidacji oraz wdrażania aplikacji mobilnej i webowej `Z NIM NIE ROBIĘ` (`z-nim-nie-robie`, wersja `2.4.1`). Ten plik jest nadrzędnym dokumentem technicznym projektu. W razie rozbieżności między starszymi notatkami a tym plikiem wiążący jest stan opisany tutaj oraz bieżący kod źródłowy.
 
 ## Spis treści
 
@@ -27,7 +27,7 @@ Granice projektu są celowo wąskie. Program nie ma kont użytkowników, zdalneg
 
 ## 2. Aktualny stan projektu i znane ograniczenia
 
-Wersja `2.4.0` (`android.versionCode: 16`, `ios.buildNumber: "4"`) jest wersją produkcyjną publikowaną w Google Play, w wydaniach GitHub Releases oraz pod adresem `https://znimnierobie.pl`.
+Wersja `2.4.1` (`android.versionCode: 17`, `ios.buildNumber: "5"`) jest wersją produkcyjną publikowaną w Google Play i w wydaniach GitHub Releases. Zastąpiła `2.4.0`, która zamykała się na Androidzie przy starcie. Pod adresem `https://znimnierobie.pl` działa nadal build `2.4.0`, bo w przeglądarce tego błędu nie ma. Serwer ma też ostrzejszy nagłówek `Content-Security-Policy` niż `public/.htaccess` w repozytorium, więc przed `npm run release:web` trzeba oba pliki uzgodnić.
 
 Co działa i zostało zweryfikowane:
 
@@ -116,7 +116,7 @@ Wymagania potwierdzone i przetestowane w bieżącym środowisku deweloperskim (W
 | Narzędzie lub pakiet | Wersja potwierdzona | Uwagi eksploatacyjne |
 | --- | --- | --- |
 | System operacyjny | Windows 10 / 11 x64 | Kod projektu jest niezależny od systemu, wszystkie skrypty npm działają także na macOS i Linuksie. |
-| Node.js | `v26.13.0` (wymagane `>= 20.x`) | Testy jednostkowe używają wbudowanego runnera `node --test` oraz metody ES2023 `Array.prototype.toSorted`. |
+| Node.js | `v26.13.0` (wymagane `>= 20.x`) | Testy jednostkowe używają wbudowanego runnera `node --test`. Node zna więcej metod niż Hermes na telefonie, więc kod aplikacji nie może używać `Array.prototype.toSorted` (pilnuje tego reguła w `eslint.config.js`). |
 | npm | `11.12.1` | Menedżer pakietów właściwy dla pliku `package-lock.json` (nie mieszaj z `yarn` ani `pnpm`). |
 | Expo SDK | `~58.0.26` | Spójny zestaw pakietów `expo-*` z linii SDK 58. |
 | React / React Native | `19.3.1` / `0.88.1` | Wraz z `react-native-web` `^0.21.4` dla eksportu przeglądarkowego. |
@@ -232,13 +232,20 @@ Podstawowy zestaw kontroli wykonywany w katalogu głównym po każdej zmianie ko
 
 | Polecenie | Zakres sprawdzenia | Kryterium powodzenia |
 | --- | --- | --- |
-| `npm test` | 14 testów jednostkowych silnika `matchmaker.ts`, pomocników `training-helpers.ts` oraz zabezpieczeń `scripts/deploy-web.mjs`. | Kod wyjścia `0`, `pass 14`, `fail 0`. |
+| `npm test` | 15 testów jednostkowych silnika `matchmaker.ts`, pomocników `training-helpers.ts` oraz zabezpieczeń `scripts/deploy-web.mjs`, w tym parowanie bez `toSorted`, tak jak na telefonie. | Kod wyjścia `0`, `pass 15`, `fail 0`. |
 | `npx tsc --noEmit` | Pełna kontrola typów TypeScript 6 w trybie `strict`. | Kod wyjścia `0`, puste wyjście błędów. |
 | `npm run lint` | Analiza statyczna ESLint 9 dla plików `.ts`, `.tsx`, `.js` i `.mjs` (w tym `public/privacy/privacy.js`). | Kod wyjścia `0`, `0` błędów i `0` ostrzeżeń. |
 | `npx expo export --platform web` | Produkcyjny build statycznej aplikacji webowej do katalogu `dist/`. | Kod wyjścia `0`, wygenerowany `dist/index.html` oraz paczki w `dist/_expo/static/js/web/`. |
 | `npx expo export --platform android --output-dir %TEMP%\bjj-android-check` | Próbna kompilacja paczki natywnej i bajtkodu Hermes (`.hbc`) bez wysyłania buildu do chmury EAS. | Kod wyjścia `0`, wygenerowany plik `entry-*.hbc` i `metadata.json` (po teście usuń katalog tymczasowy). |
 
-Zakres faktycznie wykonanych sprawdzeń na obecnym stanie projektu (2 grudnia 2026 r.):
+Przed wysłaniem wydania do Google Play zainstaluj plik `.apk` z profilu `preview` na emulatorze Androida albo na telefonie i uruchom aplikację. Testy w Node i eksport Web nie wykryją metody, której nie ma Hermes.
+
+Zakres sprawdzeń wydania `2.4.1` (31 grudnia 2026 r.):
+
+- `npm test` `15/15`, `npx tsc --noEmit` i `npm run lint` bez błędów.
+- Emulator Pixel 7 z Androidem 16 (API 36): start aplikacji, sparingi z przerwą i oknem wypisywania, zadaniówki w trójkach, drille, baza klubowa, statystyki, obrót ekranu i aktualizacja z `2.3.0` z zachowaniem danych.
+
+Wcześniejsze sprawdzenia wydania `2.4.0` (2 grudnia 2026 r.):
 
 - Zaliczone wszystkie powyższe komendy (`npm test` `14/14`, `npx tsc --noEmit`, `npm run lint`, eksport Web i eksport Android Hermes).
 - Przeprowadzony lokalny audyt przeglądarkowy Playwright na rozdzielczościach `360x800`, `768x1024` i `1440x900` w schematach `light` i `dark` (`30` widoków, `0` niechcianego poziomego scrolla, `0` ucięć tekstu, `0` kolizji kontrolek, `0` celów dotykowych poniżej `44x44 px`), test trzech silników (`Chromium 159`, `Firefox 159`, `WebKit 27.2`) z aktywnym nagłówkiem `CSP` oraz audyt dostępności `axe-core` WCAG 2.2 AA (`0` naruszeń w `21` skanach).
@@ -279,6 +286,7 @@ Pełna procedura podbijania `version` i `android.versionCode`, generowania pliku
 
 | Objaw lub komunikat błędu | Diagnoza przyczyny | Potwierdzona metoda naprawy |
 | --- | --- | --- |
+| Aplikacja zamyka się na Androidzie bez komunikatu, a w przeglądarce działa | Niezłapany błąd JavaScript. W `2.4.0` przyczyną było `toSorted()`, którego nie ma Hermes. | Podłącz telefon z włączonym debugowaniem USB albo emulator, uruchom aplikację i przeczytaj `adb logcat -d -b crash`. Szukaj wpisu `JavascriptException`. |
 | `Refusing unencrypted FTP transfer` przy uruchomieniu `deploy-web.mjs` | W pliku `.secrets/ftp.json` wpisano `"secure": false`. | Zmień wartość w `.secrets/ftp.json` na `"secure": true`, aby połączenie szło po `TLSv1.2+`. |
 | `Hostname/IP does not match certificate's altnames` podczas `deploy-web.mjs` | Certyfikat TLS współdzielonego hostingu jest wystawiony na główną domenę operatora zamiast na domenę klienta podaną w `host`. | Dopisz w `.secrets/ftp.json` pole `"tlsServername"` z dokładną nazwą serwera operatora widoczną w certyfikacie TLS hostingu. |
 | `Disallowed hidden entry in deploy bundle` podczas `deploy-web.mjs` | W katalogu `public/` lub `dist/` znalazł się plik ukryty inny niż dozwolony `.htaccess` (np. `.DS_Store` albo `.env`). | Usuń zbędny plik ukryty z `public/` i przebuduj paczkę komendą `npx expo export --platform web`. |

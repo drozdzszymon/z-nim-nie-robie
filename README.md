@@ -35,6 +35,10 @@ Szczegółowy opis architektury, maszyny stanów zegara, kluczy pamięci lokalne
 
 ## Co zmieniło się w ostatnich wydaniach
 
+### Wydanie 2.4.1 naprawia start aplikacji na Androidzie
+
+Wersja 2.4.0 zamykała się na Androidzie zaraz po uruchomieniu i nie pokazywała żadnego błędu. Hermes, silnik JavaScript w buildach na telefony, nie ma metody `Array.prototype.toSorted`, po którą sięgnęło sortowanie listy zawodników, par i trójek. Testy w Node i przeglądarka tę metodę znają, więc żadna kontrola przed publikacją tego nie wyłapała. W 2.4.1 sortujemy znów przez `[...tablica].sort()`, a ESLint zatrzyma każde kolejne `toSorted` w kodzie aplikacji. Baza klubowa i historia treningów z 2.3 zostają po aktualizacji na miejscu.
+
 ### Wydanie 2.4 i usprawnienia parowania, pauz oraz wersji webowej
 
 W wersji 2.4 przepisaliśmy pamięć podręczną solvera dokładnego na płaską tablicę i 32-bitowe maski bitowe, przyspieszyliśmy dobór bezpiecznych par mieszanych oraz poprawiliśmy wybór wolnego losu przy pojedynczej osobie w mniejszościowym stroju i odpoczynek na jedną rundę zaznaczany w trakcie trwającej walki. Na wąskich ekranach telefonów (`360 px`) powiększyliśmy przyciski, filtry i pola formularzy do wygodnego rozmiaru `44x44 px`, dodaliśmy obsługę czytników ekranu, przywracanie fokusu klawiatury po zamknięciu okien oraz potwierdzenie przed skasowaniem treningu ze statystyk. Wersja przeglądarkowa dostała skompresowane logotypy WebP przyspieszające start na telefonie, własny szablon `public/index.html` z kartą podglądu linku, stronę błędu `404.html`, mapę witryny oraz zaostrzone nagłówki bezpieczeństwa na serwerze, a w repozytorium pojawiła się dokumentacja techniczna [DOKUMENTACJA.md](DOKUMENTACJA.md).
@@ -324,6 +328,6 @@ Program nie zbiera żadnych danych o użytkownikach, nie wymaga logowania, nie w
 Wszelkie prawa zastrzeżone ([LICENSE](LICENSE)). Kod źródłowy udostępniono w repozytorium wyłącznie do wglądu.
 
 <p align="center">
-  <b>Z NIM NIE ROBIĘ</b> · v2.4 · Timer i dobór par na matę
+  <b>Z NIM NIE ROBIĘ</b> · v2.4.1 · Timer i dobór par na matę
 </p>
 
