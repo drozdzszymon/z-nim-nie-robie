@@ -223,7 +223,7 @@ export const calcBestWeightThreshold = (players: RealPlayer[]): number => {
 };
 
 export const sortForZadaniowki = (players: RealPlayer[]) => {
-  return players.toSorted((a, b) => {
+  return [...players].sort((a, b) => {
     if (a.gear !== b.gear) return a.gear.localeCompare(b.gear);
     if (a.skillLevel !== b.skillLevel) return b.skillLevel - a.skillLevel;
     return b.weight - a.weight;
@@ -534,7 +534,7 @@ const chooseKidToPromoteToAdults = (
   }
 
   return (
-    candidates.toSorted((a, b) => {
+    [...candidates].sort((a, b) => {
       const scoreCompare = compareScoreTuple(scoreById.get(a.id)!, scoreById.get(b.id)!);
       if (scoreCompare !== 0) return scoreCompare;
       return a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' });

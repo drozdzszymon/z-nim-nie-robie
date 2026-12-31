@@ -453,6 +453,27 @@ test('one-round rest slot scheduling preserves mid-WORK rests across modes and w
   assert.equal(wdGroupB, getWeightDivisionSlot(1, 'B'));
 });
 
+// Hermes on Android lacks Array.prototype.toSorted, while Node and browsers have it.
+test('pairing and triad grouping work without Array.prototype.toSorted (Hermes)', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Array.prototype, 'toSorted');
+  delete Array.prototype.toSorted;
+  try {
+    const roster = [
+      ...[40, 41, 42, 43].map((weight, i) => makePlayer({ id: `K${i + 1}`, type: 'KID', weight })),
+      ...[60, 61, 62, 63, 64].map((weight, i) => makePlayer({ id: `A${i + 1}`, weight })),
+    ];
+    // Two kid pairs next to an adult pair promote one kid into an adult triad.
+    const { groups } = buildTriadZadaniowkiGroupsWithResting(roster);
+    assert.equal(groups.flat().length, roster.length);
+    // Odd kid and adult counts make the sparring solver promote one kid.
+    const round = generateRound(roster.slice(1), new Map(), 1, [], DEFAULT_SPARRING_OPTIONS, 4);
+    assert.equal(round.matches.length, 4);
+  } finally {
+    // eslint-disable-next-line no-extend-native -- restores the built-in removed above
+    Object.defineProperty(Array.prototype, 'toSorted', descriptor);
+  }
+});
+
 test('deploy-web FTPS fail-closed transport and bundle dotfile/symlink validation', async () => {
   const { resolveFtpsAccessOptions, validateDeployBundleTree } = await import('../scripts/deploy-web.mjs');
   const fs = await import('node:fs');

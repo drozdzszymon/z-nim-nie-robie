@@ -134,7 +134,7 @@ const translations = {
 
   // ── ABOUT MODAL ──
   aboutTitle: { PL: 'Z NIM NIE ROBIĘ', EN: 'Z NIM NIE ROBIĘ', PT: 'Z NIM NIE ROBIĘ' },
-  aboutVersion: { PL: 'Wersja 2.4', EN: 'Version 2.4', PT: 'Versão 2.4' },
+  aboutVersion: { PL: 'Wersja 2.4.1', EN: 'Version 2.4.1', PT: 'Versão 2.4.1' },
   aboutDescription: { PL: 'Narzędzie dla trenerów BJJ i grapplingu do układania par, pilnowania rund i rotacji na macie.', EN: 'Mat timer and pair matchmaker built for BJJ and grappling coaches.', PT: 'Cronômetro de tatame e formador de duplas para professores de BJJ e grappling.' },
 
   // ── VALIDATION MESSAGES ──

@@ -173,8 +173,8 @@ const buildPromotionSafetyConfig = (
         adult => adult.gear === promotedKid.gear && getTimesMet(promotedKid, adult, history) === 0
     );
 
-    const safestAdults = adults
-        .toSorted((a, b) => {
+    const safestAdults = [...adults]
+        .sort((a, b) => {
             if (hasUnmetSameOutfitAdult) {
                 const outfitCmp = Number(a.gear !== promotedKid.gear) - Number(b.gear !== promotedKid.gear);
                 if (outfitCmp !== 0) return outfitCmp;
@@ -1155,7 +1155,7 @@ const generateAgeGroupRound = (
     let promotedKid: RealPlayer | null = null;
 
     if (kids.length % 2 !== 0 && adults.length % 2 !== 0) {
-        kids = kids.toSorted((a, b) => {
+        kids = [...kids].sort((a, b) => {
             if (b.weight !== a.weight) return b.weight - a.weight;
             return a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' });
         });

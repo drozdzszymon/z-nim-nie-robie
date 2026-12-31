@@ -27,6 +27,20 @@ module.exports = defineConfig([
     },
   },
   {
+    // Hermes (silnik JS w buildach na Androida i iOS) nie ma Array.prototype.toSorted.
+    // Node i przeglądarki je mają, więc testy przechodzą, a aplikacja zamyka się na telefonie.
+    files: ['app/**/*.{ts,tsx}', 'constants/**/*.{ts,tsx}', 'hooks/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='toSorted']",
+          message: 'Hermes nie obsługuje toSorted(). Użyj [...tablica].sort().',
+        },
+      ],
+    },
+  },
+  {
     // Expo config plugins run in Node.js (CommonJS) — expose CJS/Node globals
     files: ['plugins/**/*.js'],
     languageOptions: {

@@ -2579,7 +2579,7 @@ export default function App() {
   const rosterCardBasis =
     rosterGridColumns === 3 ? '31.9%' : rosterGridColumns === 2 ? '48.9%' : '100%';
   const sortedRoster = useMemo(
-    () => roster.toSorted((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
+    () => [...roster].sort((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
     [roster],
   );
   const hasAnyRosterFilter = rosterFilterType !== null || rosterFilterGear !== null || rosterFilterSkill !== null;
@@ -2701,11 +2701,11 @@ export default function App() {
     </View>
   );
   const sortedDropoutPlayers = useMemo(
-    () => activePlayers.toSorted((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
+    () => [...activePlayers].sort((a, b) => a.id.localeCompare(b.id, 'pl', { sensitivity: 'base' })),
     [activePlayers],
   );
   const sortedCurrentMatches = useMemo(
-    () => currentMatches.toSorted((a, b) => getPairSortKey(a) - getPairSortKey(b)),
+    () => [...currentMatches].sort((a, b) => getPairSortKey(a) - getPairSortKey(b)),
     [currentMatches],
   );
   const currentMatchLegendItems = useMemo(
@@ -2714,7 +2714,7 @@ export default function App() {
   );
   const sortedUnifiedTriadGroups = useMemo(
     () =>
-      zadaniowkiGroups.toSorted((a, b) => {
+      [...zadaniowkiGroups].sort((a, b) => {
         const colA = getGroupCardColors(a).primary;
         const colB = getGroupCardColors(b).primary;
         const idxA = PAIR_CATEGORY_ORDER.findIndex(c => PAIR_CATEGORY_COLORS[c] === colA);
